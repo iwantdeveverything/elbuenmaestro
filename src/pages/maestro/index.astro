@@ -2,13 +2,19 @@
 import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta } from '../../modules/tickets/domain/ticketStateMachine.ts';
+import { MAESTRO_SESSION_COOKIE, verifyMaestroSessionCookie } from '../../modules/security/session.ts';
+import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
 
 export const prerender = false;
 
 const repo = getTicketRepository();
-const pinCookie = Astro.cookies.get('ebm_maestro_pin')?.value;
-const maestro = pinCookie ? await repo.getMaestroByPin(pinCookie) : null;
+const maestroSession = verifyMaestroSessionCookie(Astro.cookies.get(MAESTRO_SESSION_COOKIE)?.value);
+const maestros = maestroSession ? await repo.listMaestros() : [];
+const maestro = maestroSession
+  ? maestros.find((m) => m.id === maestroSession.maestroId && m.activo) ?? null
+  : null;
 const misTickets = maestro ? await repo.listTickets({ maestroId: maestro.id }) : [];
+const turnstileSiteKey = getTurnstileSiteKey();
 
 function formatCurrency(val: number | null | undefined): string {
   if (val === null || val === undefined) return '$0 MXN';
@@ -49,18 +55,22 @@ function formatCurrency(val: number | null | undefined): string {
           <input
             id="maestro-pin"
             name="pin"
-            type="tel"
+            type="password"
             inputmode="numeric"
+            autocomplete="one-time-code"
             class="p-input"
             style="font-size: 1.5rem; text-align: center; letter-spacing: 0.35em; font-weight: 800;"
             placeholder="••••"
             maxlength="8"
             required
           />
-          <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.45rem; text-align: center;">
-            PINs activos de demostración: <strong>1024</strong> (Maestro Roberto) o <strong>2048</strong> (Maestro Miguel)
-          </p>
         </div>
+        {turnstileSiteKey && (
+          <div>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+          </div>
+        )}
         <p id="maestro-login-error" style="color: var(--danger); font-size: 0.85rem; display: none; text-align: center;"></p>
         <button type="submit" class="p-btn p-btn-primary" style="padding: 0.9rem; font-size: 1rem;">
           Ver Mis Obras Asignadas
@@ -84,7 +94,7 @@ function formatCurrency(val: number | null | undefined): string {
       >
         <div>
           <span style="font-size: 0.92rem;">
-            Sesión activa: <strong>{maestro.nombre}</strong> (PIN <code>{maestro.pin}</code>) ·{' '}
+            Sesión activa: <strong>{maestro.nombre}</strong> ·{' '}
             <strong>{misTickets.length}</strong> tickets asignados
           </span>
         </div>
@@ -519,6 +529,7 @@ function formatCurrency(val: number | null | undefined): string {
       const result = await postAction({
         action: 'maestro_login',
         pin: fd.get('pin'),
+        turnstileToken: fd.get('cf-turnstile-response') || '',
       });
       if (result.ok) {
         window.location.reload();

@@ -2,10 +2,19 @@
 import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta, TICKET_STATUS_STEPS } from '../../modules/tickets/domain/ticketStateMachine.ts';
+import {
+  ADMIN_SESSION_COOKIE,
+  computeClientAccessToken,
+  verifyAdminSessionCookie,
+} from '../../modules/security/session.ts';
+import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
 
 export const prerender = false;
 
-const isAuthenticated = Astro.cookies.get('ebm_admin_session')?.value === 'authenticated';
+const isAuthenticated = Boolean(
+  verifyAdminSessionCookie(Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value)
+);
+const turnstileSiteKey = getTurnstileSiteKey();
 const repo = getTicketRepository();
 
 const maestros = isAuthenticated ? await repo.listMaestros() : [];
@@ -69,14 +78,16 @@ function cleanPhone(phone: string): string {
             type="password"
             class="p-input"
             placeholder="Ingresa tu contraseña..."
+            autocomplete="current-password"
             required
           />
-          {repo.mode !== 'supabase' && (
-            <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.4rem;">
-              Clave local por defecto (configurable en <code>ADMIN_PASSWORD</code>): <code>elbuenmaestro2026</code>
-            </p>
-          )}
         </div>
+        {turnstileSiteKey && (
+          <div>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+          </div>
+        )}
         <p id="login-error" style="color: var(--danger); font-size: 0.85rem; display: none;"></p>
         <button type="submit" class="p-btn p-btn-primary">Entrar al Panel de Control</button>
       </form>
@@ -100,9 +111,6 @@ function cleanPhone(phone: string): string {
             {repo.mode === 'supabase'
               ? '● Supabase PostgreSQL + Storage Activo'
               : '⚡ Modo Demo Local Activo (Listo para conectar SUPABASE_URL en .env)'}
-          </span>
-          <span style="font-size: 0.85rem; color: var(--text-muted);">
-            PINs activos de prueba: <strong>Roberto (1024)</strong> · <strong>Miguel (2048)</strong>
           </span>
         </div>
         <button id="btn-admin-logout" type="button" class="p-btn p-btn-secondary" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">
@@ -263,13 +271,13 @@ function cleanPhone(phone: string): string {
                       {m.especialidad} · Tel: {m.telefono}
                     </span>
                     <span style="font-size: 0.78rem; color: var(--primary); font-weight: 600;">
-                      PIN de acceso: <code>{m.pin}</code> · Tickets asignados: {asignados.length} ({cerrados.length}{' '}
+                      PIN protegido (scrypt) · Tickets asignados: {asignados.length} ({cerrados.length}{' '}
                       cerrados)
                     </span>
                   </div>
                   <a
                     href={`https://wa.me/${cleanPhone(m.telefono)}?text=${encodeURIComponent(
-                      `Hola ${m.nombre}, te comparto el enlace de tu Portal de Maestro para revisar tus citas y subir evidencias con tu PIN (${m.pin}): ${origin}/maestro`
+                      `Hola ${m.nombre}, te comparto el enlace de tu Portal de Maestro para revisar tus citas y subir evidencias con tu PIN personal: ${origin}/maestro`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -334,14 +342,15 @@ function cleanPhone(phone: string): string {
 
         {tickets.map((ticket) => {
           const meta = getStatusMeta(ticket.estado);
-          const ticketUrl = `${origin}/ticket/${ticket.codigo}`;
+          const clientAccessToken = computeClientAccessToken(ticket.id, ticket.codigo);
+          const ticketUrl = `${origin}/ticket/${ticket.codigo}?t=${encodeURIComponent(clientAccessToken)}`;
           const totalPresupuesto =
             (ticket.presupuestoManoObra ?? 0) + (ticket.presupuestoMaterialesEstimado ?? 0);
 
-          const whatsappClienteMsg = `Hola ${ticket.clienteNombre}, le saludamos de *El Buen Maestro Cancún* 👷‍♂️.\n\nSu solicitud quedó registrada con el ticket *${ticket.codigo}*.\n\nDesde este enlace oficial puede ver el maestro asignado a su cita, revisar y firmar su presupuesto digitalmente, y seguir las fotos de avance de su obra en tiempo real:\n👉 ${ticketUrl}`;
+          const whatsappClienteMsg = `Hola ${ticket.clienteNombre}, le saludamos de *El Buen Maestro Cancún* 👷‍♂️.\n\nSu solicitud quedó registrada con el ticket *${ticket.codigo}*.\n\nDesde este enlace privado puede ver el maestro asignado a su cita, revisar y firmar su presupuesto digitalmente, y seguir las fotos de avance de su obra en tiempo real:\n👉 ${ticketUrl}`;
 
           const whatsappMaestroMsg = ticket.maestro
-            ? `Hola ${ticket.maestro.nombre}, tienes asignado el ticket *${ticket.codigo}*:\n📍 Zona: ${ticket.zona} (${ticket.direccionReferencia || 'Ver detalle'})\n👤 Cliente: ${ticket.clienteNombre}\n🗓️ Cita: ${ticket.citaFecha || 'Por definir'}\n🛠️ Trabajo: ${ticket.requerimientosCliente}\n\nEntra a tu portal con tu PIN (${ticket.maestro.pin}) para subir la foto de la visita y el presupuesto:\n👉 ${origin}/maestro`
+            ? `Hola ${ticket.maestro.nombre}, tienes asignado el ticket *${ticket.codigo}*:\n📍 Zona: ${ticket.zona} (${ticket.direccionReferencia || 'Ver detalle'})\n👤 Cliente: ${ticket.clienteNombre}\n🗓️ Cita: ${ticket.citaFecha || 'Por definir'}\n🛠️ Trabajo: ${ticket.requerimientosCliente}\n\nEntra a tu portal con tu PIN personal para subir la foto de la visita y el presupuesto:\n👉 ${origin}/maestro`
             : '';
 
           return (
@@ -378,7 +387,7 @@ function cleanPhone(phone: string): string {
                 </div>
 
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                  <a href={`/ticket/${ticket.codigo}`} target="_blank" class="p-btn p-btn-secondary" style="font-size: 0.82rem; padding: 0.5rem 0.85rem;">
+                  <a href={`/ticket/${ticket.codigo}?t=${encodeURIComponent(clientAccessToken)}`} target="_blank" class="p-btn p-btn-secondary" style="font-size: 0.82rem; padding: 0.5rem 0.85rem;">
                     👁️ Ver Vista Cliente
                   </a>
                   <a
@@ -471,7 +480,7 @@ function cleanPhone(phone: string): string {
                           <option value="">Seleccionar Maestro...</option>
                           {maestros.map((m) => (
                             <option value={m.id} selected={ticket.maestroId === m.id}>
-                              {m.nombre} (PIN {m.pin})
+                              {m.nombre} ({m.especialidad})
                             </option>
                           ))}
                         </select>
@@ -672,6 +681,7 @@ function cleanPhone(phone: string): string {
       const result = await postAction({
         action: 'admin_login',
         password: formData.get('password'),
+        turnstileToken: formData.get('cf-turnstile-response') || '',
       });
       if (result.ok) {
         window.location.reload();
