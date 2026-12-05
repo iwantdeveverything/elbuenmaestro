@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   AddEvidenciaAvanceInput,
@@ -21,8 +22,11 @@ import {
   generateTicketCode,
   validateAssignCita,
   validateClienteSignature,
+  validateMaterialEstadoUpdate,
+  validateMaterialInput,
   validateSubmitPresupuesto,
 } from '../domain/ticketStateMachine.ts';
+import { hashPin, verifyPinHash } from '../../security/pinHash.ts';
 
 function mapMaestro(row: any): MaestroAlbanil {
   return {
@@ -30,7 +34,6 @@ function mapMaestro(row: any): MaestroAlbanil {
     nombre: row.nombre,
     telefono: row.telefono,
     especialidad: row.especialidad,
-    pin: row.pin,
     activo: Boolean(row.activo),
     createdAt: row.created_at,
   };
@@ -120,9 +123,11 @@ function mapTicket(row: any): TicketObra {
   };
 }
 
+const MAESTRO_PUBLIC_COLS = 'id, nombre, telefono, especialidad, activo, created_at';
+
 const TICKET_SELECT = `
   *,
-  maestros (*),
+  maestros (${MAESTRO_PUBLIC_COLS}),
   ticket_evidencias (*),
   ticket_materiales (*)
 `;
@@ -140,7 +145,7 @@ export class SupabaseTicketRepository implements TicketRepository {
   async listMaestros(): Promise<MaestroAlbanil[]> {
     const { data, error } = await this.client
       .from('maestros')
-      .select('*')
+      .select(MAESTRO_PUBLIC_COLS)
       .eq('activo', true)
       .order('created_at', { ascending: true });
 
@@ -149,28 +154,52 @@ export class SupabaseTicketRepository implements TicketRepository {
   }
 
   async getMaestroByPin(pin: string): Promise<MaestroAlbanil | null> {
+    const cleanPin = pin.trim();
+    if (cleanPin.length < 4) return null;
+
     const { data, error } = await this.client
       .from('maestros')
-      .select('*')
-      .eq('activo', true)
-      .eq('pin', pin.trim())
-      .maybeSingle();
+      .select('id, nombre, telefono, especialidad, pin, activo, created_at')
+      .eq('activo', true);
 
-    if (error) throw new Error(`Error al verificar PIN de maestro: ${error.message}`);
-    return data ? mapMaestro(data) : null;
+    if (error) throw new Error(`Error al verificar acceso de maestro: ${error.message}`);
+
+    let matched: any = null;
+    for (const row of data ?? []) {
+      if (verifyPinHash(cleanPin, String(row.pin || ''))) {
+        matched = row;
+      }
+    }
+    return matched ? mapMaestro(matched) : null;
   }
 
   async createMaestro(input: CreateMaestroInput): Promise<MaestroAlbanil> {
+    const cleanPin = input.pin.trim();
+    const pinHash = hashPin(cleanPin);
+
+    const { data: existingRows, error: checkErr } = await this.client
+      .from('maestros')
+      .select('id, pin')
+      .eq('activo', true);
+
+    if (checkErr) throw new Error(`Error al verificar disponibilidad de PIN: ${checkErr.message}`);
+
+    for (const row of existingRows ?? []) {
+      if (verifyPinHash(cleanPin, String(row.pin || ''))) {
+        throw new Error('Ya existe un maestro albañil activo con ese PIN de acceso.');
+      }
+    }
+
     const { data, error } = await this.client
       .from('maestros')
       .insert({
         nombre: input.nombre.trim(),
         telefono: input.telefono.trim(),
         especialidad: input.especialidad.trim() || 'Albañilería General',
-        pin: input.pin.trim(),
+        pin: pinHash,
         activo: true,
       })
-      .select('*')
+      .select(MAESTRO_PUBLIC_COLS)
       .single();
 
     if (error) throw new Error(`No se pudo registrar el maestro: ${error.message}`);
@@ -263,7 +292,7 @@ export class SupabaseTicketRepository implements TicketRepository {
       .select(TICKET_SELECT)
       .single();
 
-    if (error) throw new Error(`No se pudo asignar la cita: ${error.message}`);
+    if (error) throw new Error(`Error al asignar cita: ${error.message}`);
     return mapTicket(data);
   }
 
@@ -279,12 +308,13 @@ export class SupabaseTicketRepository implements TicketRepository {
       etapa: 'visita_relevamiento',
       autor_rol: 'maestro',
       autor_nombre: input.firmaMaestroNombre.trim(),
-      descripcion: input.evidenciaDescripcion.trim() || 'Evidencia fotográfica del levantamiento en sitio.',
+      descripcion:
+        input.evidenciaDescripcion.trim() || 'Evidencia fotográfica del levantamiento en sitio.',
       foto_url: input.evidenciaFotoUrl,
       porcentaje_avance: 0,
     });
 
-    if (evError) throw new Error(`Error al registrar evidencia de visita: ${evError.message}`);
+    if (evError) throw new Error(`Error al guardar evidencia de visita: ${evError.message}`);
 
     const { data, error } = await this.client
       .from('tickets')
@@ -305,7 +335,7 @@ export class SupabaseTicketRepository implements TicketRepository {
       .select(TICKET_SELECT)
       .single();
 
-    if (error) throw new Error(`Error al guardar el presupuesto: ${error.message}`);
+    if (error) throw new Error(`Error al guardar presupuesto: ${error.message}`);
     return mapTicket(data);
   }
 
@@ -368,6 +398,11 @@ export class SupabaseTicketRepository implements TicketRepository {
   }
 
   async addMaterial(input: AddMaterialInput): Promise<TicketObra> {
+    const current = await this.getTicketById(input.ticketId);
+    if (!current) throw new Error('Ticket no encontrado.');
+
+    validateMaterialInput(current, input);
+
     const { error } = await this.client.from('ticket_materiales').insert({
       ticket_id: input.ticketId,
       concepto: input.concepto.trim(),
@@ -390,27 +425,38 @@ export class SupabaseTicketRepository implements TicketRepository {
     estado: MaterialEstado,
     costoReal?: number | null
   ): Promise<TicketObra> {
+    const { data: matRow, error: matErr } = await this.client
+      .from('ticket_materiales')
+      .select('ticket_id')
+      .eq('id', materialId)
+      .single();
+
+    if (matErr || !matRow) throw new Error('Material no encontrado.');
+
+    const current = await this.getTicketById(matRow.ticket_id);
+    if (!current) throw new Error('Ticket no encontrado.');
+
+    validateMaterialEstadoUpdate(current, estado, costoReal);
+
     const updatePayload: Record<string, unknown> = { estado };
     if (costoReal !== undefined && costoReal !== null) {
       updatePayload.costo_real = costoReal;
     }
 
-    const { data, error } = await this.client
+    const { error } = await this.client
       .from('ticket_materiales')
       .update(updatePayload)
-      .eq('id', materialId)
-      .select('ticket_id')
-      .single();
+      .eq('id', materialId);
 
-    if (error || !data) throw new Error(`Error al actualizar estado del material: ${error?.message}`);
-    const updated = await this.getTicketById(data.ticket_id);
+    if (error) throw new Error(`Error al actualizar estado del material: ${error.message}`);
+    const updated = await this.getTicketById(matRow.ticket_id);
     if (!updated) throw new Error('Ticket no encontrado.');
     return updated;
   }
 
-  async uploadPhoto(fileBuffer: Uint8Array, fileName: string, mimeType: string): Promise<string> {
-    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const storagePath = `evidencias/${Date.now()}-${safeName}`;
+  async uploadPhoto(fileBuffer: Uint8Array, _fileName: string, mimeType: string): Promise<string> {
+    const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    const storagePath = `evidencias/${crypto.randomUUID()}.${ext}`;
 
     const { error } = await this.client.storage
       .from('obras-evidencias')
@@ -420,7 +466,6 @@ export class SupabaseTicketRepository implements TicketRepository {
       });
 
     if (error) {
-      // Fallback to inline base64 data URL if bucket is not yet created
       const base64 = Buffer.from(fileBuffer).toString('base64');
       return `data:${mimeType || 'image/jpeg'};base64,${base64}`;
     }

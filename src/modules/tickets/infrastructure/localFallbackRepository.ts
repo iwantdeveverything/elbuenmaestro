@@ -22,84 +22,52 @@ import {
   generateTicketCode,
   validateAssignCita,
   validateClienteSignature,
+  validateMaterialEstadoUpdate,
+  validateMaterialInput,
   validateSubmitPresupuesto,
 } from '../domain/ticketStateMachine.ts';
+import { hashPin, verifyPinHash } from '../../security/pinHash.ts';
+
+interface LocalMaestroRecord extends MaestroAlbanil {
+  pinHash: string;
+}
 
 interface LocalStoreData {
-  maestros: MaestroAlbanil[];
+  maestros: LocalMaestroRecord[];
   tickets: TicketObra[];
 }
 
-// SVG Data URLs for realistic demo evidence photos and signatures
-const DEMO_PHOTO_VISITA =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
-      <rect width="640" height="400" fill="#13171e"/>
-      <rect x="24" y="24" width="592" height="352" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="2" stroke-dasharray="8 6"/>
-      <path d="M80 300 L220 190 L330 270 L440 160 L560 300 Z" fill="#334155"/>
-      <circle cx="170" cy="120" r="28" fill="#f59e0b" opacity="0.8"/>
-      <text x="320" y="340" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="18" font-weight="bold">Evidencia en Sitio: Levantamiento y Medidas en Obra</text>
-    </svg>`
-  );
+const VALID_DEMO_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-const DEMO_PHOTO_AVANCE =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
-      <rect width="640" height="400" fill="#0f172a"/>
-      <rect x="24" y="24" width="592" height="352" rx="12" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
-      <g fill="#475569" stroke="#94a3b8" stroke-width="2">
-        <rect x="110" y="220" width="100" height="45" rx="3"/>
-        <rect x="215" y="220" width="100" height="45" rx="3"/>
-        <rect x="320" y="220" width="100" height="45" rx="3"/>
-        <rect x="425" y="220" width="100" height="45" rx="3"/>
-        <rect x="160" y="170" width="100" height="45" rx="3"/>
-        <rect x="265" y="170" width="100" height="45" rx="3"/>
-        <rect x="370" y="170" width="100" height="45" rx="3"/>
-      </g>
-      <text x="320" y="335" text-anchor="middle" fill="#10b981" font-family="sans-serif" font-size="18" font-weight="bold">Avance de Obra: Desplante de Block y Castillos (60%)</text>
-    </svg>`
-  );
+const SEED_PIN_HASH_1 =
+  'scrypt$131072$8$1$3430b82078697f0b2c9f6cdda720e9f5$2c4692763ff4d1edf5af3acc9b4d56cbf45f693067a698354c7060dad618c703';
+const SEED_PIN_HASH_2 =
+  'scrypt$131072$8$1$45e710082ed7603c45bacc7ccbde75c0$3db5c151edf6a19438bd0b76bb01320b17ef277a4640713885996a070489cddb';
 
-const DEMO_SIGNATURE_MAESTRO =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120" viewBox="0 0 360 120">
-      <rect width="360" height="120" fill="#ffffff" rx="8"/>
-      <path d="M35 82 Q75 20 110 72 T185 52 Q230 30 265 78 L325 45" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-      <text x="180" y="108" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="11">Firma Digital Registrada</text>
-    </svg>`
-  );
-
-const DEMO_SIGNATURE_CLIENTE =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120" viewBox="0 0 360 120">
-      <rect width="360" height="120" fill="#ffffff" rx="8"/>
-      <path d="M45 75 C85 25, 130 95, 175 45 C215 15, 250 85, 315 55" fill="none" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round"/>
-      <text x="180" y="108" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="11">Firma Digital del Cliente</text>
-    </svg>`
-  );
+function stripPinHash(record: LocalMaestroRecord): MaestroAlbanil {
+  const { pinHash: _redacted, ...publicMaestro } = record;
+  return publicMaestro;
+}
 
 function buildInitialSeed(): LocalStoreData {
   const now = new Date().toISOString();
-  const maestro1: MaestroAlbanil = {
+  const maestro1: LocalMaestroRecord = {
     id: 'maestro-roberto-1',
     nombre: 'Maestro Roberto Cauich',
     telefono: '529981112233',
     especialidad: 'Bardas, Estructuras y Obra Gris',
-    pin: '1024',
+    pinHash: SEED_PIN_HASH_1,
     activo: true,
     createdAt: now,
   };
 
-  const maestro2: MaestroAlbanil = {
+  const maestro2: LocalMaestroRecord = {
     id: 'maestro-miguel-2',
     nombre: 'Maestro Miguel Pech',
     telefono: '529984445566',
     especialidad: 'Pisos, Azulejos y Acabados Finos',
-    pin: '2048',
+    pinHash: SEED_PIN_HASH_2,
     activo: true,
     createdAt: now,
   };
@@ -116,7 +84,7 @@ function buildInitialSeed(): LocalStoreData {
     requerimientosCliente:
       'Necesito levantar barda perimetral trasera de 15 metros lineales a 2.80m de altura con cadena de cerramiento y acabado repellado.',
     maestroId: maestro1.id,
-    maestro: maestro1,
+    maestro: stripPinHash(maestro1),
     citaFecha: '2026-10-27 09:30',
     citaNotas: 'Cliente confirma acceso en caseta de vigilancia.',
     presupuestoDetalle:
@@ -125,7 +93,7 @@ function buildInitialSeed(): LocalStoreData {
     presupuestoMaterialesEstimado: 14800,
     presupuestoDiasEstimados: 9,
     presupuestoFecha: now,
-    firmaMaestroData: DEMO_SIGNATURE_MAESTRO,
+    firmaMaestroData: VALID_DEMO_PNG,
     firmaMaestroNombre: maestro1.nombre,
     firmaMaestroFecha: now,
     firmaClienteData: null,
@@ -142,8 +110,8 @@ function buildInitialSeed(): LocalStoreData {
         autorRol: 'maestro',
         autorNombre: maestro1.nombre,
         descripcion:
-          'Visita realizada en sitio. Se midieron 15.20m lineales de lindero posterior y se verificó firmeza del suelo para cimentación.',
-        fotoUrl: DEMO_PHOTO_VISITA,
+          'Visita realizada puntual a las 9:30 AM. Se midieron 15.20m lineales de lindero posterior y terreno firme apto para desplante.',
+        fotoUrl: VALID_DEMO_PNG,
         porcentajeAvance: 0,
         createdAt: now,
       },
@@ -165,7 +133,7 @@ function buildInitialSeed(): LocalStoreData {
         id: 'mat-demo-2',
         ticketId: 'ticket-demo-1',
         concepto: 'Cemento gris Tolteca + Mortero + Armex 15x20',
-        cantidad: '22 bultos + 10 tramos Armex',
+        cantidad: '22 bultos + 10 tramos',
         costoEstimado: 7520,
         costoReal: null,
         estado: 'pendiente_compra',
@@ -188,7 +156,7 @@ function buildInitialSeed(): LocalStoreData {
     requerimientosCliente:
       'Nivelación de terraza y colocación de 38m² de piso cerámico antiderrapante formato 60x60 con boquilla impermeable.',
     maestroId: maestro2.id,
-    maestro: maestro2,
+    maestro: stripPinHash(maestro2),
     citaFecha: '2026-10-25 11:00',
     citaNotas: 'Revisar desnivel hacia coladera pluvial.',
     presupuestoDetalle:
@@ -197,10 +165,10 @@ function buildInitialSeed(): LocalStoreData {
     presupuestoMaterialesEstimado: 4900,
     presupuestoDiasEstimados: 5,
     presupuestoFecha: now,
-    firmaMaestroData: DEMO_SIGNATURE_MAESTRO,
+    firmaMaestroData: VALID_DEMO_PNG,
     firmaMaestroNombre: maestro2.nombre,
     firmaMaestroFecha: now,
-    firmaClienteData: DEMO_SIGNATURE_CLIENTE,
+    firmaClienteData: VALID_DEMO_PNG,
     firmaClienteNombre: 'Jorge Alcocer',
     firmaClienteFecha: now,
     porcentajeAvance: 60,
@@ -208,26 +176,26 @@ function buildInitialSeed(): LocalStoreData {
     updatedAt: now,
     evidencias: [
       {
-        id: 'ev-demo-2',
-        ticketId: 'ticket-demo-2',
-        etapa: 'visita_relevamiento',
-        autorRol: 'maestro',
-        autorNombre: maestro2.nombre,
-        descripcion: 'Relevamiento inicial de los 38m² de terraza y verificación de niveles.',
-        fotoUrl: DEMO_PHOTO_VISITA,
-        porcentajeAvance: 0,
-        createdAt: now,
-      },
-      {
         id: 'ev-demo-3',
         ticketId: 'ticket-demo-2',
         etapa: 'avance_obra',
         autorRol: 'maestro',
         autorNombre: maestro2.nombre,
         descripcion:
-          'Firme nivelado y 23m² de piso colocado con crucetas niveladoras. Mañana continuamos con cortes perimetrales y zoclo.',
-        fotoUrl: DEMO_PHOTO_AVANCE,
+          'Firme nivelado y 23m² de piso cerámico colocado con crucetas niveladoras. Mañana cerramos cortes perimetrales y emboquillado.',
+        fotoUrl: VALID_DEMO_PNG,
         porcentajeAvance: 60,
+        createdAt: now,
+      },
+      {
+        id: 'ev-demo-2',
+        ticketId: 'ticket-demo-2',
+        etapa: 'visita_relevamiento',
+        autorRol: 'maestro',
+        autorNombre: maestro2.nombre,
+        descripcion: 'Relevamiento inicial de los 38m² de terraza trasera.',
+        fotoUrl: VALID_DEMO_PNG,
+        porcentajeAvance: 0,
         createdAt: now,
       },
     ],
@@ -235,12 +203,12 @@ function buildInitialSeed(): LocalStoreData {
       {
         id: 'mat-demo-3',
         ticketId: 'ticket-demo-2',
-        concepto: 'Pegazulejo reforzado + Crucetas autonivelantes + Boquilla',
-        cantidad: '14 sacos de 20kg + 3 bolsas crucetas',
+        concepto: 'Pegazulejo reforzado + Crucetas autonivelantes',
+        cantidad: '14 sacos + 3 bolsas',
         costoEstimado: 4900,
         costoReal: 4780,
         estado: 'comprado',
-        comprobanteUrl: DEMO_PHOTO_AVANCE,
+        comprobanteUrl: null,
         notas: 'Comprado en Boxito Cancún - Nota #49182',
         createdAt: now,
       },
@@ -256,7 +224,7 @@ function buildInitialSeed(): LocalStoreData {
 let memoryStore: LocalStoreData | null = null;
 
 function getStoreFilePath(): string {
-  return path.join(os.tmpdir(), 'elbuenmaestro-tickets-store.json');
+  return path.join(os.tmpdir(), 'elbuenmaestro-tickets-store-v2.json');
 }
 
 async function readStore(): Promise<LocalStoreData> {
@@ -264,12 +232,19 @@ async function readStore(): Promise<LocalStoreData> {
   const filePath = getStoreFilePath();
   try {
     const raw = await fs.readFile(filePath, 'utf-8');
-    memoryStore = JSON.parse(raw) as LocalStoreData;
+    const parsed = JSON.parse(raw) as LocalStoreData;
+    if (!Array.isArray(parsed.maestros) || !parsed.maestros.every((m) => typeof m.pinHash === 'string')) {
+      throw new Error('Invalid or legacy store schema');
+    }
+    memoryStore = parsed;
     return memoryStore;
   } catch {
     memoryStore = buildInitialSeed();
     try {
-      await fs.writeFile(filePath, JSON.stringify(memoryStore, null, 2), 'utf-8');
+      await fs.writeFile(filePath, JSON.stringify(memoryStore, null, 2), {
+        encoding: 'utf-8',
+        mode: 0o600,
+      });
     } catch {
       // Ignore write errors in read-only environments; memoryStore stays active
     }
@@ -280,7 +255,12 @@ async function readStore(): Promise<LocalStoreData> {
 async function writeStore(data: LocalStoreData): Promise<void> {
   memoryStore = data;
   try {
-    await fs.writeFile(getStoreFilePath(), JSON.stringify(data, null, 2), 'utf-8');
+    const filePath = getStoreFilePath();
+    await fs.writeFile(filePath, JSON.stringify(data, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+    await fs.chmod(filePath, 0o600).catch(() => {});
   } catch {
     // Keep in-memory store updated even if tmpdir write fails
   }
@@ -289,42 +269,57 @@ async function writeStore(data: LocalStoreData): Promise<void> {
 export class LocalFallbackTicketRepository implements TicketRepository {
   readonly mode = 'local-fallback' as const;
 
-  private hydrateTicket(ticket: TicketObra, maestros: MaestroAlbanil[]): TicketObra {
-    const maestro = ticket.maestroId ? maestros.find((m) => m.id === ticket.maestroId) ?? null : null;
+  private hydrateTicket(ticket: TicketObra, maestros: LocalMaestroRecord[]): TicketObra {
+    const found = ticket.maestroId ? maestros.find((m) => m.id === ticket.maestroId) ?? null : null;
     return {
       ...ticket,
-      maestro,
+      maestro: found ? stripPinHash(found) : null,
     };
   }
 
   async listMaestros(): Promise<MaestroAlbanil[]> {
     const store = await readStore();
-    return store.maestros.filter((m) => m.activo);
+    return store.maestros.filter((m) => m.activo).map(stripPinHash);
   }
 
   async getMaestroByPin(pin: string): Promise<MaestroAlbanil | null> {
     const store = await readStore();
     const cleanPin = pin.trim();
-    return store.maestros.find((m) => m.activo && m.pin === cleanPin) ?? null;
+    if (cleanPin.length < 4) return null;
+
+    let matched: LocalMaestroRecord | null = null;
+    for (const m of store.maestros) {
+      if (!m.activo) continue;
+      if (verifyPinHash(cleanPin, m.pinHash)) {
+        matched = m;
+      }
+    }
+    return matched ? stripPinHash(matched) : null;
   }
 
   async createMaestro(input: CreateMaestroInput): Promise<MaestroAlbanil> {
+    const cleanPin = input.pin.trim();
+    const pinHash = hashPin(cleanPin);
     const store = await readStore();
-    if (store.maestros.some((m) => m.pin === input.pin.trim())) {
-      throw new Error('Ya existe un maestro albañil con ese PIN de acceso.');
+
+    for (const existing of store.maestros) {
+      if (existing.activo && verifyPinHash(cleanPin, existing.pinHash)) {
+        throw new Error('Ya existe un maestro albañil activo con ese PIN de acceso.');
+      }
     }
-    const nuevo: MaestroAlbanil = {
+
+    const nuevo: LocalMaestroRecord = {
       id: crypto.randomUUID(),
       nombre: input.nombre.trim(),
       telefono: input.telefono.trim(),
       especialidad: input.especialidad.trim() || 'Albañilería General',
-      pin: input.pin.trim(),
+      pinHash,
       activo: true,
       createdAt: new Date().toISOString(),
     };
     store.maestros.push(nuevo);
     await writeStore(store);
-    return nuevo;
+    return stripPinHash(nuevo);
   }
 
   async listTickets(filters?: { maestroId?: string; estado?: TicketStatus }): Promise<TicketObra[]> {
@@ -502,6 +497,8 @@ export class LocalFallbackTicketRepository implements TicketRepository {
     const ticket = store.tickets.find((t) => t.id === input.ticketId);
     if (!ticket) throw new Error('Ticket no encontrado.');
 
+    validateMaterialInput(ticket, input);
+
     const now = new Date().toISOString();
     ticket.materiales.unshift({
       id: crypto.randomUUID(),
@@ -530,6 +527,7 @@ export class LocalFallbackTicketRepository implements TicketRepository {
     for (const ticket of store.tickets) {
       const mat = ticket.materiales.find((m) => m.id === materialId);
       if (mat) {
+        validateMaterialEstadoUpdate(ticket, estado, costoReal);
         mat.estado = estado;
         if (costoReal !== undefined && costoReal !== null) {
           mat.costoReal = costoReal;
