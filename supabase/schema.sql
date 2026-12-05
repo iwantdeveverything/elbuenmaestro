@@ -4,12 +4,13 @@
 create extension if not exists "pgcrypto";
 
 -- 1. Maestros Albaniles (Builders / Contractors)
+-- Note: `pin` stores ONLY salted scrypt KDF hashes (`scrypt$131072$8$1$<salt>$<hash>`), never plaintext PINs.
 create table if not exists public.maestros (
   id uuid primary key default gen_random_uuid(),
   nombre text not null,
   telefono text not null,
   especialidad text not null default 'Albañilería General',
-  pin text not null check (char_length(pin) >= 4),
+  pin text not null check (pin like 'scrypt$%' and char_length(pin) >= 80),
   activo boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -99,12 +100,3 @@ alter table public.ticket_materiales enable row level security;
 insert into storage.buckets (id, name, public)
 values ('obras-evidencias', 'obras-evidencias', true)
 on conflict (id) do nothing;
-
--- Seed initial 2 Maestros Albaniles
-insert into public.maestros (nombre, telefono, especialidad, pin)
-select 'Maestro Roberto Cauich', '529981112233', 'Bardas, Estructuras y Obra Gris', '1024'
-where not exists (select 1 from public.maestros where pin = '1024');
-
-insert into public.maestros (nombre, telefono, especialidad, pin)
-select 'Maestro Miguel Pech', '529984445566', 'Pisos, Azulejos y Acabados Finos', '2048'
-where not exists (select 1 from public.maestros where pin = '2048');

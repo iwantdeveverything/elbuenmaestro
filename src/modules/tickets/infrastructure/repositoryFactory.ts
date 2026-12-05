@@ -1,15 +1,23 @@
 import type { TicketRepository } from '../domain/types.ts';
 import { LocalFallbackTicketRepository } from './localFallbackRepository.ts';
 import { SupabaseTicketRepository } from './supabaseRepository.ts';
+import { isProductionEnv } from '../../security/env.ts';
 
 let cachedRepository: TicketRepository | null = null;
 
 const LOCAL_SUPABASE_URL_PATTERN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/;
 
+const KNOWN_PLACEHOLDER_ADMIN_PASSWORDS = new Set([
+  'elbuenmaestro2026',
+  'change-me-to-a-strong-password',
+  'your-admin-password',
+  'admin',
+  'password',
+]);
+
 export function isRealSupabaseConfigured(url?: string, key?: string): boolean {
   if (!url || !key) return false;
   if (url.includes('your-project-id') || key.includes('your-service-role-key')) return false;
-  // Hosted projects use https; the local Docker stack (`supabase start`) serves plain http on loopback.
   return url.startsWith('https://') || LOCAL_SUPABASE_URL_PATTERN.test(url);
 }
 
@@ -35,9 +43,22 @@ export function getTicketRepository(): TicketRepository {
 }
 
 export function getAdminPassword(): string {
-  return (
+  const configured = (
     (typeof import.meta !== 'undefined' && (import.meta as any).env?.ADMIN_PASSWORD) ||
     process.env.ADMIN_PASSWORD ||
-    'elbuenmaestro2026'
-  );
+    ''
+  ).trim();
+
+  const isPlaceholder = KNOWN_PLACEHOLDER_ADMIN_PASSWORDS.has(configured);
+
+  if (isProductionEnv()) {
+    if (!configured || configured.length < 12 || isPlaceholder) {
+      throw new Error(
+        'ADMIN_PASSWORD must be configured with at least 12 non-default characters in production.'
+      );
+    }
+    return configured;
+  }
+
+  return configured || 'dev-local-admin-only';
 }

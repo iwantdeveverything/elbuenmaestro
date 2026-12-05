@@ -18,7 +18,6 @@ export interface MaestroAlbanil {
   nombre: string;
   telefono: string;
   especialidad: string;
-  pin: string;
   activo: boolean;
   createdAt: string;
 }

@@ -1,11 +1,15 @@
+import { randomBytes } from 'node:crypto';
 import type {
+  AddMaterialInput,
   AssignCitaInput,
   CreateTicketInput,
+  MaterialEstado,
   SignClientePresupuestoInput,
   SubmitPresupuestoInput,
   TicketObra,
   TicketStatus,
 } from './types.ts';
+import { validateSignatureDataUrl } from '../../security/uploadValidation.ts';
 
 export interface StatusStepMeta {
   status: TicketStatus;
@@ -15,6 +19,12 @@ export interface StatusStepMeta {
   description: string;
   badgeColor: string;
 }
+
+export const ALLOWED_MATERIAL_ESTADOS = new Set<MaterialEstado>([
+  'pendiente_compra',
+  'comprado',
+  'entregado_en_obra',
+]);
 
 export const TICKET_STATUS_STEPS: StatusStepMeta[] = [
   {
@@ -86,8 +96,10 @@ export function generateTicketCode(seedDate: Date = new Date(), randomSuffix?: s
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = randomSuffix || '';
   if (!suffix) {
-    for (let i = 0; i < 4; i++) {
-      suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    // 10 CSPRNG characters from 32-char alphabet = 50 bits of cryptographic entropy
+    const bytes = randomBytes(10);
+    for (let i = 0; i < 10; i++) {
+      suffix += chars.charAt(bytes[i] & 31);
     }
   }
   return `EBM-${year}-${suffix.toUpperCase()}`;
@@ -128,9 +140,10 @@ export function validateSubmitPresupuesto(ticket: TicketObra, input: SubmitPresu
   if (!input.evidenciaFotoUrl || input.evidenciaFotoUrl.trim().length === 0) {
     throw new Error('Es obligatorio adjuntar foto de evidencia de la visita para enviar el presupuesto.');
   }
-  if (!input.firmaMaestroData || !input.firmaMaestroData.startsWith('data:image/')) {
+  if (!input.firmaMaestroData) {
     throw new Error('Es obligatoria la firma digital del maestro albañil en el presupuesto.');
   }
+  validateSignatureDataUrl(input.firmaMaestroData);
 }
 
 export function validateClienteSignature(ticket: TicketObra, input: SignClientePresupuestoInput): void {
@@ -143,8 +156,50 @@ export function validateClienteSignature(ticket: TicketObra, input: SignClienteP
   if (!input.firmaClienteNombre || input.firmaClienteNombre.trim().length < 2) {
     throw new Error('Por favor ingrese su nombre completo para respaldar su firma.');
   }
-  if (!input.firmaClienteData || !input.firmaClienteData.startsWith('data:image/')) {
+  if (!input.firmaClienteData) {
     throw new Error('Por favor dibuje su firma en el recuadro antes de confirmar.');
+  }
+  validateSignatureDataUrl(input.firmaClienteData);
+}
+
+export function validateMaterialInput(ticket: TicketObra, input: AddMaterialInput): void {
+  if (ticket.estado === 'cancelado' || ticket.estado === 'finalizado') {
+    throw new Error(`No se pueden registrar materiales en un ticket con estado ${ticket.estado}.`);
+  }
+  if (!input.concepto || input.concepto.trim().length < 2) {
+    throw new Error('El concepto del material es obligatorio.');
+  }
+  if (!input.cantidad || input.cantidad.trim().length < 1) {
+    throw new Error('La cantidad del material es obligatoria.');
+  }
+  if (!Number.isFinite(input.costoEstimado) || input.costoEstimado < 0) {
+    throw new Error('El costo estimado debe ser un número válido mayor o igual a $0.');
+  }
+  if (input.costoReal !== undefined && input.costoReal !== null) {
+    if (!Number.isFinite(input.costoReal) || input.costoReal < 0) {
+      throw new Error('El costo real debe ser un número válido mayor o igual a $0.');
+    }
+  }
+  if (!ALLOWED_MATERIAL_ESTADOS.has(input.estado)) {
+    throw new Error('Estado de material inválido.');
+  }
+}
+
+export function validateMaterialEstadoUpdate(
+  ticket: TicketObra,
+  estado: MaterialEstado,
+  costoReal?: number | null
+): void {
+  if (ticket.estado === 'cancelado' || ticket.estado === 'finalizado') {
+    throw new Error(`No se pueden modificar materiales en un ticket con estado ${ticket.estado}.`);
+  }
+  if (!ALLOWED_MATERIAL_ESTADOS.has(estado)) {
+    throw new Error('Estado de material inválido.');
+  }
+  if (costoReal !== undefined && costoReal !== null) {
+    if (!Number.isFinite(costoReal) || costoReal < 0) {
+      throw new Error('El costo real debe ser un número válido mayor o igual a $0.');
+    }
   }
 }
 

@@ -31,3 +31,5 @@ pnpm-debug.log*
 
 # local scratch tooling (generators, drafts)
 scratch/
+.vercel
+.env*

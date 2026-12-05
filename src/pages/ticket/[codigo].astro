@@ -3,12 +3,64 @@ import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta, TICKET_STATUS_STEPS } from '../../modules/tickets/domain/ticketStateMachine.ts';
 import { getWhatsAppUrl } from '../../config/site.ts';
+import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
+import {
+  ADMIN_SESSION_COOKIE,
+  CLIENTE_TICKET_COOKIE,
+  buildSessionCookieOptions,
+  computeAgreementHash,
+  createClienteTicketSessionToken,
+  verifyAdminSessionCookie,
+  verifyClientAccessToken,
+  verifyClienteTicketSessionCookie,
+} from '../../modules/security/session.ts';
 
 export const prerender = false;
 
 const { codigo = '' } = Astro.params;
 const repo = getTicketRepository();
 const ticket = await repo.getTicketByCodigo(codigo);
+const turnstileSiteKey = getTurnstileSiteKey();
+
+const queryClientToken = Astro.url.searchParams.get('t') || '';
+const isAdmin = Boolean(
+  verifyAdminSessionCookie(Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value)
+);
+const hasValidTokenParam = ticket
+  ? verifyClientAccessToken(queryClientToken, ticket.id, ticket.codigo)
+  : false;
+const hasValidClientCookie = ticket
+  ? Boolean(
+      verifyClienteTicketSessionCookie(
+        Astro.cookies.get(CLIENTE_TICKET_COOKIE)?.value,
+        ticket.codigo
+      )
+    )
+  : false;
+
+if (ticket && hasValidTokenParam && !hasValidClientCookie) {
+  const sessionToken = createClienteTicketSessionToken(ticket.codigo, 60 * 60 * 24 * 3);
+  Astro.cookies.set(
+    CLIENTE_TICKET_COOKIE,
+    sessionToken,
+    buildSessionCookieOptions(60 * 60 * 24 * 3, Astro.url)
+  );
+}
+
+const isClientAuthorized = Boolean(ticket && (isAdmin || hasValidTokenParam || hasValidClientCookie));
+
+const agreementHash =
+  ticket && ticket.firmaClienteData && ticket.firmaClienteFecha
+    ? computeAgreementHash({
+        codigo: ticket.codigo,
+        presupuestoDetalle: ticket.presupuestoDetalle || '',
+        presupuestoManoObra: ticket.presupuestoManoObra ?? 0,
+        presupuestoMaterialesEstimado: ticket.presupuestoMaterialesEstimado ?? 0,
+        firmaMaestroNombre: ticket.firmaMaestroNombre || '',
+        firmaClienteNombre: ticket.firmaClienteNombre || '',
+        timestampIso: ticket.firmaClienteFecha,
+      })
+    : null;
 
 const meta = ticket ? getStatusMeta(ticket.estado) : null;
 const totalPresupuesto = ticket
@@ -82,9 +134,11 @@ const CLIENT_PROCESS_STEPS = [
 <PlatformLayout
   title={ticket ? `Seguimiento de Obra · Ticket ${ticket.codigo}` : 'Ticket de Obra No Encontrado'}
   subtitle={
-    ticket
+    ticket && isClientAuthorized
       ? `Cliente: ${ticket.clienteNombre} · Zona: ${ticket.zona} · Servicio: ${ticket.servicioSolicitado}`
-      : 'Verifique el código de su ticket o solicite el enlace actualizado por WhatsApp.'
+      : ticket
+        ? `Zona: ${ticket.zona} · Servicio: ${ticket.servicioSolicitado}`
+        : 'Verifique el código de su ticket o solicite el enlace actualizado por WhatsApp.'
   }
   roleBadge="Seguimiento en Línea para Clientes"
   activeNav="cliente"
@@ -100,6 +154,45 @@ const CLIENT_PROCESS_STEPS = [
       <a href={getWhatsAppUrl(`Hola, busco seguimiento de mi ticket ${codigo}`)} class="p-btn p-btn-whatsapp">
         Consultar por WhatsApp
       </a>
+    </div>
+  ) : !isClientAuthorized ? (
+    <div class="p-card" style="max-width: 480px; margin: 2rem auto;">
+      <div class="p-card-header">
+        <div>
+          <h2 style="font-family: var(--font-heading); font-size: 1.25rem;">
+            🔒 Verificación de Titular del Ticket
+          </h2>
+          <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.35rem;">
+            Por privacidad de su domicilio y presupuesto, ingrese los <strong>últimos 4 dígitos</strong> del teléfono con el que registró su obra <code>{ticket.codigo}</code>.
+          </p>
+        </div>
+      </div>
+      <form id="verify-cliente-form" data-codigo={ticket.codigo} style="display: flex; flex-direction: column; gap: 1rem;">
+        <div>
+          <label class="p-label" for="phone-last4">Últimos 4 dígitos de su teléfono</label>
+          <input
+            id="phone-last4"
+            name="phoneLast4"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]{4}"
+            maxlength="4"
+            class="p-input"
+            style="font-size: 1.5rem; text-align: center; letter-spacing: 0.35em; font-weight: 800;"
+            placeholder="••••"
+            autocomplete="off"
+            required
+          />
+        </div>
+        {turnstileSiteKey && (
+          <div>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+          </div>
+        )}
+        <p id="verify-cliente-error" style="color: var(--danger); font-size: 0.85rem; display: none; text-align: center;"></p>
+        <button type="submit" class="p-btn p-btn-primary">Desbloquear Seguimiento de mi Obra</button>
+      </form>
     </div>
   ) : (
     <div>
@@ -308,6 +401,11 @@ const CLIENT_PROCESS_STEPS = [
                   <p style="font-size: 0.82rem; color: var(--success);">
                     ✓ Aprobado y firmado por <strong>{ticket.firmaClienteNombre}</strong> ({formatDate(ticket.firmaClienteFecha)})
                   </p>
+                  {agreementHash && (
+                    <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem; word-break: break-all;">
+                      Sello de integridad SHA-256: <code>{agreementHash.slice(0, 24)}…</code>
+                    </p>
+                  )}
                 </div>
               ) : (
                 <form id="cliente-sign-form" data-codigo={ticket.codigo} style="display: flex; flex-direction: column; gap: 0.75rem;">
@@ -333,6 +431,12 @@ const CLIENT_PROCESS_STEPS = [
                       </button>
                     </div>
                   </div>
+                  {turnstileSiteKey && (
+                    <div>
+                      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                      <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+                    </div>
+                  )}
                   <button type="submit" class="p-btn p-btn-primary" style="width: 100%;">
                     ✍️ Firmar de Conformidad y Autorizar Inicio de Obra
                   </button>
@@ -689,6 +793,8 @@ const CLIENT_PROCESS_STEPS = [
           codigo: signForm.dataset.codigo,
           firmaClienteNombre: fd.get('firmaClienteNombre'),
           firmaClienteData: canvas.toDataURL('image/png'),
+          clientToken: new URLSearchParams(window.location.search).get('t') || '',
+          turnstileToken: fd.get('cf-turnstile-response') || '',
         }),
       });
       const data = await res.json();
@@ -696,6 +802,34 @@ const CLIENT_PROCESS_STEPS = [
         window.location.reload();
       } else {
         alert(data.error || 'No se pudo guardar su firma.');
+      }
+    });
+  }
+
+  const verifyForm = document.getElementById('verify-cliente-form') as HTMLFormElement | null;
+  if (verifyForm) {
+    verifyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(verifyForm);
+      const res = await fetch('/api/tickets/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_cliente_ticket',
+          codigo: verifyForm.dataset.codigo,
+          phoneLast4: fd.get('phoneLast4'),
+          turnstileToken: fd.get('cf-turnstile-response') || '',
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        window.location.reload();
+      } else {
+        const err = document.getElementById('verify-cliente-error');
+        if (err) {
+          err.textContent = data.error || 'No se pudo verificar el teléfono.';
+          err.style.display = 'block';
+        }
       }
     });
   }
