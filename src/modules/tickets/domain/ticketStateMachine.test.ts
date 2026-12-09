@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import {
   computeApprovedBudgetTotals,
   computeNextStatusOnAvance,
@@ -361,7 +362,7 @@ describe('Ticket State Machine & Domain Rules', () => {
 
   it('enforces webhook idempotency and hashed OTP challenge single-use verification', async () => {
     const repo = new LocalFallbackTicketRepository();
-    const dedupeKey = `status:wamid.test.${Date.now()}.${Math.random()}:delivered`;
+    const dedupeKey = `status:wamid.test.${randomUUID()}:delivered`;
     const firstClaim = await repo.tryClaimWebhookEvent(dedupeKey, 'status');
     const secondClaim = await repo.tryClaimWebhookEvent(dedupeKey, 'status');
     assert.equal(firstClaim, true);
