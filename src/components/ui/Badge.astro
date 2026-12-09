@@ -1,6 +1,6 @@
 ---
 interface Props {
-  variant?: 'amber' | 'success' | 'warning' | 'danger' | 'neutral';
+  variant?: 'amber' | 'success' | 'warning' | 'danger' | 'neutral' | 'info';
   size?: 'sm' | 'md';
   class?: string;
 }
@@ -18,49 +18,56 @@ const { variant = 'amber', size = 'md', class: className = '' } = Astro.props;
     align-items: center;
     gap: 0.4rem;
     font-family: var(--font-heading, 'Outfit', sans-serif);
-    font-weight: 600;
+    font-weight: 700;
     border-radius: var(--radius-pill, 9999px);
     border: 1px solid transparent;
     line-height: 1.2;
+    letter-spacing: 0.01em;
   }
 
   .ebm-badge--sm {
-    padding: 0.2rem 0.6rem;
-    font-size: 0.75rem;
+    padding: 0.24rem 0.65rem;
+    font-size: 0.76rem;
   }
 
   .ebm-badge--md {
-    padding: 0.35rem 0.85rem;
-    font-size: 0.85rem;
+    padding: 0.36rem 0.9rem;
+    font-size: 0.84rem;
   }
 
   .ebm-badge--amber {
-    background: rgba(245, 158, 11, 0.14);
-    color: var(--primary, #f59e0b);
-    border-color: rgba(245, 158, 11, 0.3);
+    background: var(--accent-soft-bg);
+    color: var(--accent-text);
+    border-color: var(--accent-soft-border);
   }
 
   .ebm-badge--success {
-    background: rgba(16, 185, 129, 0.14);
-    color: var(--success, #10b981);
-    border-color: rgba(16, 185, 129, 0.3);
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
+    border-color: var(--status-success-border);
   }
 
   .ebm-badge--warning {
-    background: rgba(234, 88, 12, 0.16);
-    color: #fb923c;
-    border-color: rgba(234, 88, 12, 0.35);
+    background: var(--status-warning-bg);
+    color: var(--status-warning-fg);
+    border-color: var(--status-warning-border);
   }
 
   .ebm-badge--danger {
-    background: rgba(239, 68, 68, 0.14);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, 0.3);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+    border-color: var(--status-danger-border);
+  }
+
+  .ebm-badge--info {
+    background: var(--status-info-bg);
+    color: var(--status-info-fg);
+    border-color: var(--status-info-border);
   }
 
   .ebm-badge--neutral {
-    background: rgba(148, 163, 184, 0.12);
-    color: var(--text-muted, #94a3b8);
-    border-color: rgba(148, 163, 184, 0.25);
+    background: var(--surface-recessed);
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
   }
 </style>

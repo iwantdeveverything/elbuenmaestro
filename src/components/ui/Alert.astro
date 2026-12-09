@@ -15,34 +15,35 @@ const { variant = 'info', role = 'status', class: className = '', id } = Astro.p
 
 <style>
   .ebm-alert {
-    padding: 0.9rem 1.15rem;
-    border-radius: var(--radius-sm, 8px);
+    padding: 0.95rem 1.15rem;
+    border-radius: var(--radius-sm, 10px);
     border: 1px solid transparent;
-    font-size: 0.925rem;
+    font-size: 0.92rem;
     line-height: 1.5;
+    box-shadow: var(--shadow-recessed);
   }
 
   .ebm-alert--info {
-    background: rgba(56, 189, 248, 0.12);
-    border-color: rgba(56, 189, 248, 0.3);
-    color: #bae6fd;
+    background: var(--status-info-bg);
+    border-color: var(--status-info-border);
+    color: var(--status-info-fg);
   }
 
   .ebm-alert--success {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: rgba(16, 185, 129, 0.35);
-    color: #a7f3d0;
+    background: var(--status-success-bg);
+    border-color: var(--status-success-border);
+    color: var(--status-success-fg);
   }
 
   .ebm-alert--warning {
-    background: rgba(245, 158, 11, 0.14);
-    border-color: rgba(245, 158, 11, 0.35);
-    color: #fde68a;
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+    color: var(--status-warning-fg);
   }
 
   .ebm-alert--error {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.35);
-    color: #fecaca;
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger-border);
+    color: var(--status-danger-fg);
   }
 </style>

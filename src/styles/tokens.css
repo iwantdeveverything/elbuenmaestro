@@ -1,53 +1,262 @@
-/* El Buen Maestro — Shared Design System Tokens */
-:root {
-  /* Palette */
-  --bg-dark: #0b0d10;
-  --bg-dark-card: #13171e;
+/* ==========================================================================
+   El Buen Maestro — Dual-Theme Tactile Architectural Design System
+   Dark Mode:  "Taller Nocturno & Latón Bruñido" (Basalt + Brushed Brass)
+   Light Mode: "Piedra Caliza & Terracota" (Yucatán Travertine + Kiln Clay)
+   Accessibility: WCAG 2.2 AA/AAA contrast pairs + ISO 9241 ergonomics
+   ========================================================================== */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Core Tactile Surfaces */
+  --surface-chassis: #0b0e13;
+  --surface-chassis-glow:
+    radial-gradient(120% 80% at 15% 0%, rgba(232, 155, 45, 0.13) 0%, transparent 55%),
+    radial-gradient(90% 70% at 90% 100%, rgba(217, 107, 39, 0.08) 0%, transparent 50%),
+    #0b0e13;
+  --surface-raised: linear-gradient(165deg, #1c222e 0%, #12161e 100%);
+  --surface-raised-solid: #161b24;
+  --surface-recessed: #07090d;
+  --surface-header: rgba(11, 14, 19, 0.88);
+  --surface-footer: #06080b;
+  --surface-secondary-btn: linear-gradient(180deg, #232a38 0%, #151a24 100%);
+  --surface-glass: rgba(18, 22, 30, 0.84);
+
+  /* High-Contrast Typography Ink */
+  --text-primary: #f5f1e8;
+  --text-secondary: #cdd5e0;
+  --text-muted: #93a0b2;
+
+  /* Signature Brass Hardware Accent */
+  --accent: #e89b2d;
+  --accent-text: #f8c156;
+  --accent-ink: #120d05;
+  --accent-gradient: linear-gradient(180deg, #f8c156 0%, #e59624 55%, #c97a12 100%);
+  --accent-border: #b56b0b;
+  --accent-soft-bg: rgba(232, 155, 45, 0.13);
+  --accent-soft-border: rgba(248, 193, 86, 0.34);
+
+  /* WhatsApp High-Contrast Tactile Hardware (WCAG AAA ink) */
+  --whatsapp-gradient: linear-gradient(180deg, #34e376 0%, #1db958 100%);
+  --whatsapp-solid: #25d366;
+  --whatsapp-border: #158f43;
+  --whatsapp-ink: #03210e;
+
+  /* Borders & Hairlines */
+  --border-subtle: rgba(245, 241, 232, 0.08);
+  --border-strong: rgba(245, 241, 232, 0.16);
+  --perforation-color: rgba(244, 239, 230, 0.16);
+  --grid-line: rgba(244, 241, 234, 0.038);
+
+  /* Tactile Depth & Bevel Shadows */
+  --shadow-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 18px 38px -12px rgba(0, 0, 0, 0.85);
+  --shadow-recessed:
+    inset 0 3px 8px rgba(0, 0, 0, 0.85),
+    inset 0 1px 2px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-button-primary:
+    inset 0 1.5px 0 rgba(255, 248, 225, 0.72),
+    inset 0 -2px 2px rgba(102, 52, 4, 0.45),
+    0 8px 20px -4px rgba(229, 150, 36, 0.42),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+  --shadow-button-secondary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 6px 14px -4px rgba(0, 0, 0, 0.5);
+  --shadow-button-whatsapp:
+    inset 0 1.5px 0 rgba(220, 255, 234, 0.65),
+    inset 0 -2px 2px rgba(4, 48, 20, 0.35),
+    0 8px 18px -4px rgba(31, 184, 89, 0.38);
+
+  /* Semantic Status Pills */
+  --status-success-bg: rgba(16, 185, 129, 0.15);
+  --status-success-fg: #34d399;
+  --status-success-border: rgba(52, 211, 153, 0.35);
+  --status-info-bg: rgba(56, 189, 248, 0.14);
+  --status-info-fg: #7dd3fc;
+  --status-info-border: rgba(125, 211, 252, 0.35);
+  --status-warning-bg: rgba(245, 158, 11, 0.16);
+  --status-warning-fg: #fcd34d;
+  --status-warning-border: rgba(252, 211, 77, 0.35);
+  --status-danger-bg: rgba(239, 68, 68, 0.16);
+  --status-danger-fg: #fca5a5;
+  --status-danger-border: rgba(252, 165, 165, 0.35);
+
+  /* Focus & Validation Halos */
+  --focus-ring: #f8c156;
+  --focus-ring-glow: 0 0 0 3px rgba(248, 193, 86, 0.42);
+  --valid-ring-glow: 0 0 0 3px rgba(52, 211, 153, 0.28);
+  --invalid-ring-glow: 0 0 0 3px rgba(252, 165, 165, 0.32);
+
+  /* Liquid Progress Fill */
+  --gauge-fill: linear-gradient(90deg, #d97706 0%, #fbbf24 55%, #34d399 100%);
+  --gauge-glow: 0 0 12px rgba(245, 158, 11, 0.42);
+
+  /* Legacy Alias Bridge (keeps existing scoped styles coherent) */
+  --bg-dark: var(--surface-chassis);
+  --bg-dark-card: var(--surface-raised-solid);
+  --bg-card: var(--surface-raised-solid);
+  --bg-card-elevated: #1b222e;
   --bg-light: #f8fafc;
-  --text-dark: #f1f5f9;
-  --text-muted: #94a3b8;
-  --primary: #f59e0b;
-  --primary-hover: #d97706;
-  --accent: #ea580c;
-  --border-color: #1e293b;
-  --whatsapp: #25d366;
-  --whatsapp-hover: #128c7e;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --info: #38bdf8;
-  --gradient-hero: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+  --text-dark: var(--text-primary);
+  --text-main: var(--text-primary);
+  --border: var(--border-subtle);
+  --border-color: var(--border-subtle);
+  --primary: var(--accent);
+  --primary-hover: #f8c156;
+  --whatsapp: var(--whatsapp-solid);
+  --whatsapp-hover: #17a34a;
+  --success: #34d399;
+  --warning: #fcd34d;
+  --danger: #fca5a5;
+  --info: #7dd3fc;
+  --purple: #c4b5fd;
+  --glass-bg-header: var(--surface-header);
+  --glass-bg-card: var(--surface-glass);
+  --glass-border: var(--border-subtle);
+  --glass-blur: blur(18px);
+}
 
-  /* Typography */
-  --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --max-width: 1200px;
+[data-theme='light'] {
+  color-scheme: light;
 
-  --font-size-h1: clamp(2.25rem, 5vw + 1rem, 3.5rem);
-  --font-size-h2: clamp(1.5rem, 3vw + 0.75rem, 2.25rem);
-  --font-size-h3: clamp(1.2rem, 2vw + 0.5rem, 1.5rem);
-  --font-size-body: clamp(0.95rem, 1vw + 0.75rem, 1.125rem);
+  /* Core Tactile Surfaces — Yucatán Limestone & Kiln Terracotta */
+  --surface-chassis: #eae3d5;
+  --surface-chassis-glow:
+    radial-gradient(110% 70% at 85% 0%, rgba(212, 108, 48, 0.13) 0%, transparent 55%),
+    radial-gradient(90% 70% at 10% 100%, rgba(164, 134, 96, 0.14) 0%, transparent 55%),
+    #eae3d5;
+  --surface-raised: linear-gradient(165deg, #fcfbf7 0%, #efe9dc 100%);
+  --surface-raised-solid: #f7f3ea;
+  --surface-recessed: #dfd7c6;
+  --surface-header: rgba(246, 242, 233, 0.9);
+  --surface-footer: #e0d8c8;
+  --surface-secondary-btn: linear-gradient(180deg, #fcfbf7 0%, #eae3d5 100%);
+  --surface-glass: rgba(250, 247, 240, 0.88);
+
+  /* High-Contrast Structural Ink (AAA >14:1) */
+  --text-primary: #161411;
+  --text-secondary: #38322a;
+  --text-muted: #595044;
+
+  /* Kiln Terracotta Ceramic Hardware */
+  --accent: #c65319;
+  --accent-text: #9e3c0c;
+  --accent-ink: #fffdf9;
+  --accent-gradient: linear-gradient(180deg, #e27134 0%, #c65319 60%, #a9410e 100%);
+  --accent-border: #8f3408;
+  --accent-soft-bg: rgba(198, 83, 25, 0.11);
+  --accent-soft-border: rgba(198, 83, 25, 0.32);
+
+  /* WhatsApp Tactile Hardware */
+  --whatsapp-gradient: linear-gradient(180deg, #25d366 0%, #17a34a 100%);
+  --whatsapp-solid: #1db958;
+  --whatsapp-border: #12803b;
+  --whatsapp-ink: #03210e;
+
+  /* Borders & Hairlines */
+  --border-subtle: rgba(92, 74, 50, 0.16);
+  --border-strong: rgba(92, 74, 50, 0.28);
+  --perforation-color: rgba(68, 52, 32, 0.24);
+  --grid-line: rgba(21, 25, 33, 0.045);
+
+  /* Tactile Clay & Stucco Depth Shadows */
+  --shadow-raised:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(112, 92, 64, 0.14),
+    0 18px 34px -14px rgba(68, 52, 32, 0.22),
+    0 4px 10px -2px rgba(68, 52, 32, 0.08);
+  --shadow-recessed:
+    inset 0 2px 6px rgba(82, 64, 40, 0.22),
+    inset 0 1px 2px rgba(82, 64, 40, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-button-primary:
+    inset 0 1.5px 0 rgba(255, 224, 204, 0.55),
+    inset 0 -2px 2px rgba(84, 24, 2, 0.4),
+    0 10px 22px -6px rgba(198, 83, 25, 0.45),
+    0 2px 4px rgba(68, 52, 32, 0.18);
+  --shadow-button-secondary:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    0 4px 10px -3px rgba(68, 52, 32, 0.18);
+  --shadow-button-whatsapp:
+    inset 0 1.5px 0 rgba(220, 255, 234, 0.65),
+    inset 0 -2px 2px rgba(4, 48, 20, 0.28),
+    0 8px 18px -4px rgba(23, 163, 74, 0.34);
+
+  /* Semantic Status Pills */
+  --status-success-bg: #dcfce7;
+  --status-success-fg: #166534;
+  --status-success-border: #86efac;
+  --status-info-bg: #e0f2fe;
+  --status-info-fg: #075985;
+  --status-info-border: #7dd3fc;
+  --status-warning-bg: #ffedd5;
+  --status-warning-fg: #9a3412;
+  --status-warning-border: #fdba74;
+  --status-danger-bg: #fee2e2;
+  --status-danger-fg: #991b1b;
+  --status-danger-border: #fca5a5;
+
+  /* Focus & Validation Halos */
+  --focus-ring: #9e3c0c;
+  --focus-ring-glow: 0 0 0 3px rgba(198, 83, 25, 0.35);
+  --valid-ring-glow: 0 0 0 3px rgba(22, 101, 52, 0.25);
+  --invalid-ring-glow: 0 0 0 3px rgba(153, 27, 27, 0.28);
+
+  /* Liquid Progress Fill */
+  --gauge-fill: linear-gradient(90deg, #c65319 0%, #e59624 55%, #16a34a 100%);
+  --gauge-glow: 0 2px 8px rgba(198, 83, 25, 0.28);
+
+  /* Legacy Alias Bridge */
+  --bg-dark: var(--surface-chassis);
+  --bg-dark-card: var(--surface-raised-solid);
+  --bg-card: var(--surface-raised-solid);
+  --bg-card-elevated: #ece5d6;
+  --bg-light: #fcfbf7;
+  --text-dark: var(--text-primary);
+  --text-main: var(--text-primary);
+  --border: var(--border-subtle);
+  --border-color: var(--border-subtle);
+  --primary: var(--accent);
+  --primary-hover: #a9410e;
+  --whatsapp: var(--whatsapp-solid);
+  --whatsapp-hover: #158f43;
+  --success: #166534;
+  --warning: #9a3412;
+  --danger: #991b1b;
+  --info: #075985;
+  --purple: #5b21b6;
+  --glass-bg-header: var(--surface-header);
+  --glass-bg-card: var(--surface-glass);
+  --glass-border: var(--border-subtle);
+  --glass-blur: blur(18px);
+}
+
+:root {
+  /* Typography Scale & Rhythm */
+  --font-heading: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --max-width: 1220px;
+
+  --font-size-h1: clamp(2.1rem, 4.4vw + 0.85rem, 3.6rem);
+  --font-size-h2: clamp(1.45rem, 2.5vw + 0.75rem, 2.2rem);
+  --font-size-h3: clamp(1.15rem, 1.5vw + 0.6rem, 1.45rem);
+  --font-size-body: clamp(0.97rem, 0.4vw + 0.88rem, 1.08rem);
 
   /* Radii & Spacing */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
   --radius-pill: 9999px;
 
-  /* Motion */
+  /* Tactile Spring Physics */
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-  --duration-fast: 200ms;
-  --duration-normal: 350ms;
-
-  /* Glassmorphism */
-  --glass-bg-header: rgba(11, 13, 16, 0.8);
-  --glass-bg-card: rgba(19, 23, 30, 0.75);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-blur: blur(16px);
-
-  /* Focus & Validation Rings */
-  --focus-ring-glow: 0 0 0 3px rgba(245, 158, 11, 0.35);
-  --valid-ring-glow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-  --invalid-ring-glow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+  --duration-fast: 150ms;
+  --duration-normal: 280ms;
 }
