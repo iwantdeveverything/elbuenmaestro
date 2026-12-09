@@ -2,6 +2,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { isProductionEnv } from '../security/env.ts';
+import {
+  ADMIN_SESSION_COOKIE,
+  CLIENTE_TICKET_COOKIE,
+  MAESTRO_SESSION_COOKIE,
+  verifyAdminSessionCookie,
+  verifyClienteTicketSessionCookie,
+  verifyMaestroSessionCookie,
+} from '../security/session.ts';
 
 export const AUTH_ACCESS_COOKIE = 'ebm_auth_access';
 export const AUTH_REFRESH_COOKIE = 'ebm_auth_refresh';
@@ -228,8 +236,103 @@ export async function getAuthenticatedProfile(
       (user.user_metadata?.name as string | undefined) ||
       '',
     avatarUrl: profile?.avatar_url || (user.user_metadata?.avatar_url as string | undefined) || null,
-    phone: profile?.phone || null,
+    phone: profile?.phone || user.phone || null,
     role: (profile?.role as UserRole) || 'cliente',
     maestroId: profile?.maestro_id || null,
   };
+}
+
+export async function sendPhoneOtp(
+  env: SupabaseAuthEnv,
+  phoneE164: string
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = createClient(env.url, env.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { error } = await supabase.auth.signInWithOtp({
+    phone: phoneE164,
+    options: { shouldCreateUser: true },
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function verifyPhoneOtp(
+  env: SupabaseAuthEnv,
+  phoneE164: string,
+  token: string
+): Promise<{ access_token: string; refresh_token: string; expires_in: number; userId: string } | null> {
+  const supabase = createClient(env.url, env.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: phoneE164,
+    token,
+    type: 'sms',
+  });
+
+  if (error || !data?.session || !data?.user) {
+    return null;
+  }
+
+  return {
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+    expires_in: Number(data.session.expires_in || 3600),
+    userId: data.user.id,
+  };
+}
+
+export interface UnifiedActor {
+  isAdmin: boolean;
+  maestroId: string | null;
+  clientUserId: string | null;
+  profile: AuthenticatedProfile | null;
+  actorNombre: string;
+}
+
+/**
+ * Resolves authoritative server identity combining verified Supabase JWT (`public.profiles`)
+ * and signed role session cookies (`ebm_admin_session`, `ebm_maestro_session`).
+ */
+export async function resolveUnifiedActor(cookies: AstroCookies): Promise<UnifiedActor> {
+  const profile = await getAuthenticatedProfile(cookies);
+  const adminCookie = verifyAdminSessionCookie(cookies.get(ADMIN_SESSION_COOKIE)?.value);
+  const maestroCookie = verifyMaestroSessionCookie(cookies.get(MAESTRO_SESSION_COOKIE)?.value);
+
+  const isAdmin = Boolean(adminCookie || profile?.role === 'admin');
+  const maestroId =
+    (profile?.role === 'maestro' ? profile.maestroId : null) || maestroCookie?.maestroId || null;
+  const clientUserId = profile?.id ?? null;
+
+  const actorNombre =
+    profile?.fullName ||
+    (isAdmin ? 'Administrador' : maestroId ? 'Maestro Albañil' : 'Cliente');
+
+  return {
+    isAdmin,
+    maestroId,
+    clientUserId,
+    profile,
+    actorNombre,
+  };
+}
+
+export function hasClientTicketAccess(
+  cookies: AstroCookies,
+  ticket: { codigo: string; clienteUserId?: string | null },
+  actor: UnifiedActor
+): boolean {
+  if (actor.isAdmin) return true;
+  if (actor.clientUserId && ticket.clienteUserId && actor.clientUserId === ticket.clienteUserId) {
+    return true;
+  }
+  return Boolean(
+    verifyClienteTicketSessionCookie(cookies.get(CLIENTE_TICKET_COOKIE)?.value, ticket.codigo)
+  );
 }

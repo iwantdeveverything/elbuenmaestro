@@ -5,25 +5,19 @@ import {
 } from '../../../modules/tickets/infrastructure/repositoryFactory.ts';
 import type {
   EvidenciaEtapa,
+  HitoEstado,
   MaterialEstado,
   TicketObra,
   TicketRepository,
 } from '../../../modules/tickets/domain/types.ts';
 import {
   ADMIN_SESSION_COOKIE,
-  CLIENTE_TICKET_COOKIE,
   MAESTRO_SESSION_COOKIE,
   buildSessionCookieOptions,
   computeAgreementHash,
   createAdminSessionToken,
-  createClienteTicketSessionToken,
-  createMaestroSessionToken,
   revokeSessionToken,
-  verifyAdminSessionCookie,
   verifyClientAccessToken,
-  verifyClienteTicketSessionCookie,
-  verifyMaestroSessionCookie,
-  verifyPhoneLast4ConstantTime,
   verifySecretConstantTime,
 } from '../../../modules/security/session.ts';
 import { checkRateLimit, getClientIp } from '../../../modules/security/rateLimit.ts';
@@ -34,12 +28,18 @@ import {
   validateImageDataUrl,
   validateSignatureDataUrl,
 } from '../../../modules/security/uploadValidation.ts';
+import {
+  hasClientTicketAccess,
+  resolveUnifiedActor,
+} from '../../../modules/auth/supabaseAuth.ts';
+import {
+  getWhatsAppCloudConfig,
+  sendWhatsAppInteractiveButtons,
+} from '../../../modules/whatsapp/cloudClient.ts';
 
 export const prerender = false;
 
 const ADMIN_TTL_SECONDS = 60 * 60 * 8; // 8 hours
-const MAESTRO_TTL_SECONDS = 60 * 60 * 12; // 12 hours
-const CLIENTE_TICKET_TTL_SECONDS = 60 * 60 * 24 * 3; // 3 days
 
 function jsonResponse(
   payload: Record<string, unknown>,
@@ -65,12 +65,10 @@ function sanitizeTicketForRole(
   }
 
   if (role === 'maestro') {
-    // Assigned maestro sees operational details, never raw client phone
     const { clienteTelefono: _redactedPhone, ...rest } = ticket;
     return rest;
   }
 
-  // Client view: strip internal phone numbers and internal scheduling notes
   const {
     clienteTelefono: _redactedClientPhone,
     citaNotas: _redactedNotes,
@@ -130,10 +128,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
 
     const rawAdminCookie = cookies.get(ADMIN_SESSION_COOKIE)?.value;
     const rawMaestroCookie = cookies.get(MAESTRO_SESSION_COOKIE)?.value;
-    const rawClienteCookie = cookies.get(CLIENTE_TICKET_COOKIE)?.value;
-
-    const adminSession = verifyAdminSessionCookie(rawAdminCookie);
-    const maestroSession = verifyMaestroSessionCookie(rawMaestroCookie);
+    const actor = await resolveUnifiedActor(cookies);
 
     switch (action) {
       case 'admin_login': {
@@ -175,51 +170,14 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       }
 
       case 'maestro_login': {
-        const ipLimit = checkRateLimit(`maestro_login:${clientIp}`, {
-          maxAttempts: 5,
-          windowMs: 15 * 60 * 1000,
-        });
-        if (!ipLimit.allowed) {
-          return jsonResponse(
-            { ok: false, error: 'Demasiados intentos de PIN. Espere unos minutos.' },
-            429,
-            { 'Retry-After': String(ipLimit.retryAfterSeconds) }
-          );
-        }
-
-        const globalLimit = checkRateLimit('maestro_login:global', {
-          maxAttempts: 20,
-          windowMs: 15 * 60 * 1000,
-        });
-        if (!globalLimit.allowed) {
-          return jsonResponse(
-            { ok: false, error: 'Servicio temporalmente protegido por exceso de intentos. Reintente en unos minutos.' },
-            429,
-            { 'Retry-After': String(globalLimit.retryAfterSeconds) }
-          );
-        }
-
-        const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
-        if (!turnstile.ok) {
-          return jsonResponse({ ok: false, error: turnstile.error }, 403);
-        }
-
-        const pin = String(body.pin || '').trim();
-        const maestro = await repo.getMaestroByPin(pin);
-        if (!maestro || !maestro.activo) {
-          return jsonResponse(
-            { ok: false, error: 'PIN de maestro albañil no válido. Verifique sus dígitos.' },
-            401
-          );
-        }
-
-        const token = createMaestroSessionToken(maestro.id, MAESTRO_TTL_SECONDS);
-        cookies.set(
-          MAESTRO_SESSION_COOKIE,
-          token,
-          buildSessionCookieOptions(MAESTRO_TTL_SECONDS, url)
+        return jsonResponse(
+          {
+            ok: false,
+            error:
+              'El acceso por PIN de 4 dígitos fue reemplazado por verificación OTP vía WhatsApp.',
+          },
+          410
         );
-        return jsonResponse({ ok: true, maestro });
       }
 
       case 'maestro_logout': {
@@ -229,71 +187,38 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       }
 
       case 'verify_cliente_ticket': {
-        const limit = checkRateLimit(`verify_cliente:${clientIp}`, {
-          maxAttempts: 5,
-          windowMs: 15 * 60 * 1000,
-        });
-        if (!limit.allowed) {
-          return jsonResponse(
-            { ok: false, error: 'Demasiados intentos de verificación. Intente más tarde.' },
-            429,
-            { 'Retry-After': String(limit.retryAfterSeconds) }
-          );
-        }
-
-        const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
-        if (!turnstile.ok) {
-          return jsonResponse({ ok: false, error: turnstile.error }, 403);
-        }
-
-        const codigo = String(body.codigo || '').trim().toUpperCase();
-        const ticketLimit = checkRateLimit(`verify_cliente:ticket:${codigo}`, {
-          maxAttempts: 10,
-          windowMs: 15 * 60 * 1000,
-        });
-        if (!ticketLimit.allowed) {
-          return jsonResponse(
-            { ok: false, error: 'Este ticket alcanzó el límite temporal de intentos. Intente más tarde.' },
-            429,
-            { 'Retry-After': String(ticketLimit.retryAfterSeconds) }
-          );
-        }
-
-        const phoneLast4 = String(body.phoneLast4 || '').trim();
-        const ticket = await repo.getTicketByCodigo(codigo);
-
-        if (!ticket || !verifyPhoneLast4ConstantTime(phoneLast4, ticket.clienteTelefono)) {
-          return jsonResponse(
-            { ok: false, error: 'Los últimos 4 dígitos del teléfono no coinciden con este ticket.' },
-            401
-          );
-        }
-
-        const token = createClienteTicketSessionToken(ticket.codigo, CLIENTE_TICKET_TTL_SECONDS);
-        cookies.set(
-          CLIENTE_TICKET_COOKIE,
-          token,
-          buildSessionCookieOptions(CLIENTE_TICKET_TTL_SECONDS, url)
+        return jsonResponse(
+          {
+            ok: false,
+            error:
+              'La verificación por últimos 4 dígitos fue reemplazada por código OTP vía WhatsApp.',
+          },
+          410
         );
-        return jsonResponse({ ok: true });
       }
 
       case 'create_maestro': {
-        if (!adminSession) {
-          return jsonResponse({ ok: false, error: 'No autorizado. Inicie sesión como administrador.' }, 403);
+        if (!actor.isAdmin) {
+          return jsonResponse(
+            { ok: false, error: 'No autorizado. Inicie sesión como administrador.' },
+            403
+          );
         }
         const maestro = await repo.createMaestro({
           nombre: String(body.nombre || ''),
           telefono: String(body.telefono || ''),
           especialidad: String(body.especialidad || ''),
-          pin: String(body.pin || ''),
+          pin: body.pin ? String(body.pin) : undefined,
         });
         return jsonResponse({ ok: true, maestro });
       }
 
       case 'create_ticket': {
-        if (!adminSession) {
-          return jsonResponse({ ok: false, error: 'No autorizado. Inicie sesión como administrador.' }, 403);
+        if (!actor.isAdmin) {
+          return jsonResponse(
+            { ok: false, error: 'No autorizado. Inicie sesión como administrador.' },
+            403
+          );
         }
         const ticket = await repo.createTicket({
           clienteNombre: String(body.clienteNombre || ''),
@@ -310,8 +235,11 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       }
 
       case 'assign_cita': {
-        if (!adminSession) {
-          return jsonResponse({ ok: false, error: 'No autorizado. Inicie sesión como administrador.' }, 403);
+        if (!actor.isAdmin) {
+          return jsonResponse(
+            { ok: false, error: 'No autorizado. Inicie sesión como administrador.' },
+            403
+          );
         }
         const ticket = await repo.assignCita({
           ticketId: String(body.ticketId || ''),
@@ -323,7 +251,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       }
 
       case 'submit_presupuesto': {
-        if (!adminSession && !maestroSession) {
+        if (!actor.isAdmin && !actor.maestroId) {
           return jsonResponse(
             { ok: false, error: 'No autorizado. Inicie sesión con su acceso de maestro albañil.' },
             403
@@ -334,13 +262,16 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         let effectiveMaestroId = String(body.maestroId || '');
         let effectiveMaestroNombre = String(body.firmaMaestroNombre || '').trim();
 
-        if (!adminSession && maestroSession) {
-          await assertMaestroTicketOwnership(repo, ticketId, maestroSession.maestroId);
-          effectiveMaestroId = maestroSession.maestroId;
+        if (!actor.isAdmin && actor.maestroId) {
+          await assertMaestroTicketOwnership(repo, ticketId, actor.maestroId);
+          effectiveMaestroId = actor.maestroId;
           const activeMaestros = await repo.listMaestros();
-          const currentMaestro = activeMaestros.find((m) => m.id === maestroSession.maestroId);
+          const currentMaestro = activeMaestros.find((m) => m.id === actor.maestroId);
           if (!currentMaestro) {
-            return jsonResponse({ ok: false, error: 'Cuenta de maestro inactiva o no encontrada.' }, 403);
+            return jsonResponse(
+              { ok: false, error: 'Cuenta de maestro inactiva o no encontrada.' },
+              403
+            );
           }
           effectiveMaestroNombre = currentMaestro.nombre;
         }
@@ -366,7 +297,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         });
         return jsonResponse({
           ok: true,
-          ticket: sanitizeTicketForRole(ticket, adminSession ? 'admin' : 'maestro'),
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
         });
       }
 
@@ -394,20 +325,18 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           return jsonResponse({ ok: false, error: 'Ticket no encontrado.' }, 404);
         }
 
-        const hasCookieAccess = Boolean(
-          verifyClienteTicketSessionCookie(rawClienteCookie, existingTicket.codigo)
-        );
         const hasTokenAccess = verifyClientAccessToken(
           body.clientToken,
           existingTicket.id,
           existingTicket.codigo
         );
 
-        if (!adminSession && !hasCookieAccess && !hasTokenAccess) {
+        if (!hasClientTicketAccess(cookies, existingTicket, actor) && !hasTokenAccess) {
           return jsonResponse(
             {
               ok: false,
-              error: 'No autorizado para firmar este ticket. Verifique primero los últimos 4 dígitos de su teléfono.',
+              error:
+                'No autorizado para firmar este ticket. Verifique su código OTP vía WhatsApp.',
             },
             403
           );
@@ -433,13 +362,13 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
 
         return jsonResponse({
           ok: true,
-          ticket: sanitizeTicketForRole(ticket, adminSession ? 'admin' : 'cliente'),
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'cliente'),
           agreementHash,
         });
       }
 
       case 'add_evidencia': {
-        if (!adminSession && !maestroSession) {
+        if (!actor.isAdmin && !actor.maestroId) {
           return jsonResponse(
             { ok: false, error: 'No autorizado. Inicie sesión con su acceso de maestro albañil.' },
             403
@@ -448,18 +377,21 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
 
         const ticketId = String(body.ticketId || '');
         let autorRol: 'admin' | 'maestro' = 'maestro';
-        let autorNombre = String(body.autorNombre || 'Maestro Albañil').trim();
+        let autorNombre = String(body.autorNombre || actor.actorNombre || 'Maestro Albañil').trim();
 
-        if (!adminSession && maestroSession) {
-          await assertMaestroTicketOwnership(repo, ticketId, maestroSession.maestroId);
+        if (!actor.isAdmin && actor.maestroId) {
+          await assertMaestroTicketOwnership(repo, ticketId, actor.maestroId);
           const activeMaestros = await repo.listMaestros();
-          const currentMaestro = activeMaestros.find((m) => m.id === maestroSession.maestroId);
+          const currentMaestro = activeMaestros.find((m) => m.id === actor.maestroId);
           if (!currentMaestro) {
-            return jsonResponse({ ok: false, error: 'Cuenta de maestro inactiva o no encontrada.' }, 403);
+            return jsonResponse(
+              { ok: false, error: 'Cuenta de maestro inactiva o no encontrada.' },
+              403
+            );
           }
           autorRol = 'maestro';
           autorNombre = currentMaestro.nombre;
-        } else if (adminSession && body.autorRol === 'admin') {
+        } else if (actor.isAdmin && body.autorRol === 'admin') {
           autorRol = 'admin';
           autorNombre = autorNombre || 'Administrador';
         }
@@ -472,7 +404,10 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
 
         const porcentajeAvance = Number(body.porcentajeAvance ?? 0);
         if (!Number.isFinite(porcentajeAvance) || porcentajeAvance < 0 || porcentajeAvance > 100) {
-          return jsonResponse({ ok: false, error: 'El porcentaje de avance debe estar entre 0 y 100.' }, 400);
+          return jsonResponse(
+            { ok: false, error: 'El porcentaje de avance debe estar entre 0 y 100.' },
+            400
+          );
         }
         const etapa: EvidenciaEtapa = porcentajeAvance >= 100 ? 'cierre_obra' : 'avance_obra';
 
@@ -487,12 +422,12 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         });
         return jsonResponse({
           ok: true,
-          ticket: sanitizeTicketForRole(ticket, adminSession ? 'admin' : 'maestro'),
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
         });
       }
 
       case 'add_material': {
-        if (!adminSession && !maestroSession) {
+        if (!actor.isAdmin && !actor.maestroId) {
           return jsonResponse(
             { ok: false, error: 'No autorizado. Inicie sesión con su acceso de maestro albañil.' },
             403
@@ -500,8 +435,8 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         }
 
         const ticketId = String(body.ticketId || '');
-        if (!adminSession && maestroSession) {
-          await assertMaestroTicketOwnership(repo, ticketId, maestroSession.maestroId);
+        if (!actor.isAdmin && actor.maestroId) {
+          await assertMaestroTicketOwnership(repo, ticketId, actor.maestroId);
         }
 
         let comprobanteUrl: string | null = null;
@@ -531,12 +466,12 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         });
         return jsonResponse({
           ok: true,
-          ticket: sanitizeTicketForRole(ticket, adminSession ? 'admin' : 'maestro'),
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
         });
       }
 
       case 'update_material_estado': {
-        if (!adminSession && !maestroSession) {
+        if (!actor.isAdmin && !actor.maestroId) {
           return jsonResponse(
             { ok: false, error: 'No autorizado. Inicie sesión con su acceso de maestro albañil.' },
             403
@@ -544,13 +479,16 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         }
 
         const materialId = String(body.materialId || '');
-        if (!adminSession && maestroSession) {
-          const ownedTickets = await repo.listTickets({ maestroId: maestroSession.maestroId });
+        if (!actor.isAdmin && actor.maestroId) {
+          const ownedTickets = await repo.listTickets({ maestroId: actor.maestroId });
           const ownsMaterial = ownedTickets.some((t) =>
             t.materiales.some((m) => m.id === materialId)
           );
           if (!ownsMaterial) {
-            return jsonResponse({ ok: false, error: 'No autorizado para modificar este material.' }, 403);
+            return jsonResponse(
+              { ok: false, error: 'No autorizado para modificar este material.' },
+              403
+            );
           }
         }
 
@@ -566,7 +504,200 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
         );
         return jsonResponse({
           ok: true,
-          ticket: sanitizeTicketForRole(ticket, adminSession ? 'admin' : 'maestro'),
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
+        });
+      }
+
+      case 'create_hito': {
+        if (!actor.isAdmin && !actor.maestroId) {
+          return jsonResponse({ ok: false, error: 'No autorizado para crear hitos.' }, 403);
+        }
+        const ticketId = String(body.ticketId || '');
+        if (!actor.isAdmin && actor.maestroId) {
+          await assertMaestroTicketOwnership(repo, ticketId, actor.maestroId);
+        }
+
+        const ticket = await repo.createHito({
+          ticketId,
+          titulo: String(body.titulo || ''),
+          descripcion: body.descripcion ? String(body.descripcion) : '',
+          pesoPorcentaje: Number(body.pesoPorcentaje),
+          orden: body.orden ? Number(body.orden) : undefined,
+        });
+        return jsonResponse({
+          ok: true,
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
+        });
+      }
+
+      case 'update_hito_estado': {
+        const ticketId = String(body.ticketId || '');
+        const hitoId = String(body.hitoId || '');
+        const nextEstado = String(body.estado || '') as HitoEstado;
+        const existingTicket = await repo.getTicketById(ticketId);
+        if (!existingTicket) {
+          return jsonResponse({ ok: false, error: 'Ticket no encontrado.' }, 404);
+        }
+
+        const hasClientToken = verifyClientAccessToken(
+          body.clientToken,
+          existingTicket.id,
+          existingTicket.codigo
+        );
+        const isClientAuthorized =
+          hasClientTicketAccess(cookies, existingTicket, actor) || hasClientToken;
+        const isAssignedMaestro = Boolean(
+          actor.maestroId && existingTicket.maestroId === actor.maestroId
+        );
+
+        if (!actor.isAdmin && !isAssignedMaestro && !isClientAuthorized) {
+          return jsonResponse({ ok: false, error: 'No autorizado para actualizar este hito.' }, 403);
+        }
+
+        const effectiveRole: 'admin' | 'maestro' | 'cliente' = actor.isAdmin
+          ? 'admin'
+          : isAssignedMaestro && (nextEstado === 'en_progreso' || nextEstado === 'enviado_revision')
+            ? 'maestro'
+            : isClientAuthorized
+              ? 'cliente'
+              : 'maestro';
+
+        const effectiveName =
+          actor.isAdmin
+            ? actor.actorNombre || 'Administrador'
+            : effectiveRole === 'maestro'
+              ? existingTicket.maestro?.nombre || 'Maestro Albañil'
+              : existingTicket.clienteNombre;
+
+        const ticket = await repo.updateHitoEstado({
+          ticketId: existingTicket.id,
+          hitoId,
+          estado: nextEstado,
+          actorRol: effectiveRole,
+          actorNombre: effectiveName,
+          actorUserId: actor.clientUserId,
+          observaciones: body.observaciones ? String(body.observaciones) : null,
+        });
+
+        // When maestro submits a milestone for client review, optionally ping client via WhatsApp interactive buttons
+        if (nextEstado === 'enviado_revision') {
+          const waConfig = getWhatsAppCloudConfig();
+          const targetHito = (ticket.hitos ?? []).find((h) => h.id === hitoId);
+          if (waConfig && targetHito && ticket.clienteTelefono) {
+            try {
+              const sent = await sendWhatsAppInteractiveButtons(waConfig, {
+                toPhone: ticket.clienteTelefono,
+                headerText: `Folio ${ticket.codigo}`,
+                bodyText: `El maestro finalizó el hito "${targetHito.titulo}" (${targetHito.pesoPorcentaje}%). ¿Apruebas este avance?`,
+                buttons: [
+                  { id: `HITO_APPROVE:${ticket.id}:${targetHito.id}`, title: 'Aprobar Hito' },
+                  { id: `HITO_OBSERVE:${ticket.id}:${targetHito.id}`, title: 'Reportar Detalle' },
+                ],
+              });
+              await repo.upsertWhatsAppMessage({
+                wamid: sent.messageId,
+                ticketId: ticket.id,
+                recipientDigits: sent.toDigits,
+                direction: 'outbound',
+                category: 'utility',
+                status: 'sent',
+              });
+            } catch {
+              // Non-blocking: 24h window closed or sandbox limit is handled via webhook telemetry
+            }
+          }
+        }
+
+        return jsonResponse({
+          ok: true,
+          ticket: sanitizeTicketForRole(
+            ticket,
+            actor.isAdmin ? 'admin' : effectiveRole
+          ),
+        });
+      }
+
+      case 'propose_cambio': {
+        if (!actor.isAdmin && !actor.maestroId) {
+          return jsonResponse(
+            { ok: false, error: 'No autorizado para proponer órdenes de cambio.' },
+            403
+          );
+        }
+        const ticketId = String(body.ticketId || '');
+        let solicitadoPorNombre = actor.actorNombre || 'Maestro Albañil';
+        if (!actor.isAdmin && actor.maestroId) {
+          const owned = await assertMaestroTicketOwnership(repo, ticketId, actor.maestroId);
+          solicitadoPorNombre = owned.maestro?.nombre || solicitadoPorNombre;
+        }
+
+        const firmaMaestroData =
+          body.firmaMaestroData && String(body.firmaMaestroData).trim().length > 0
+            ? validateSignatureDataUrl(String(body.firmaMaestroData))
+            : null;
+
+        const ticket = await repo.proposeCambio({
+          ticketId,
+          titulo: String(body.titulo || ''),
+          descripcion: String(body.descripcion || ''),
+          montoManoObra: Number(body.montoManoObra ?? 0),
+          montoMateriales: Number(body.montoMateriales ?? 0),
+          diasAdicionales: Number(body.diasAdicionales ?? 0),
+          solicitadoPorRol: actor.isAdmin ? 'admin' : 'maestro',
+          solicitadoPorNombre,
+          firmaMaestroData,
+        });
+
+        return jsonResponse({
+          ok: true,
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
+        });
+      }
+
+      case 'decide_cambio': {
+        const ticketId = String(body.ticketId || '');
+        const cambioId = String(body.cambioId || '');
+        const decision = String(body.decision || '') as 'aprobado' | 'rechazado';
+        if (decision !== 'aprobado' && decision !== 'rechazado') {
+          return jsonResponse({ ok: false, error: 'Decisión inválida.' }, 400);
+        }
+
+        const existingTicket = await repo.getTicketById(ticketId);
+        if (!existingTicket) {
+          return jsonResponse({ ok: false, error: 'Ticket no encontrado.' }, 404);
+        }
+
+        const hasTokenAccess = verifyClientAccessToken(
+          body.clientToken,
+          existingTicket.id,
+          existingTicket.codigo
+        );
+        if (!hasClientTicketAccess(cookies, existingTicket, actor) && !hasTokenAccess) {
+          return jsonResponse(
+            { ok: false, error: 'No autorizado para resolver esta orden de cambio.' },
+            403
+          );
+        }
+
+        const firmaClienteData =
+          body.firmaClienteData && String(body.firmaClienteData).trim().length > 0
+            ? validateSignatureDataUrl(String(body.firmaClienteData))
+            : null;
+
+        const ticket = await repo.decideCambio({
+          ticketId: existingTicket.id,
+          cambioId,
+          decision,
+          firmaClienteNombre: String(
+            body.firmaClienteNombre || existingTicket.clienteNombre || ''
+          ),
+          firmaClienteData,
+          actorUserId: actor.clientUserId,
+        });
+
+        return jsonResponse({
+          ok: true,
+          ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'cliente'),
         });
       }
 

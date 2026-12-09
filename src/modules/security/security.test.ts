@@ -17,7 +17,7 @@ import {
 import { checkRateLimit, resetRateLimits } from './rateLimit.ts';
 import { hashPin, verifyPinHash } from './pinHash.ts';
 import { validateJsonMutationRequest } from './csrf.ts';
-import { validateImageDataUrl, validateSignatureDataUrl } from './uploadValidation.ts';
+import { validateImageBuffer, validateImageDataUrl, validateSignatureDataUrl } from './uploadValidation.ts';
 import { verifyTurnstileToken } from './turnstile.ts';
 import { getAdminPassword } from '../tickets/infrastructure/repositoryFactory.ts';
 
@@ -140,6 +140,16 @@ describe('security/csrf & uploadValidation & fail-closed env', () => {
     );
     assert.throws(() =>
       validateImageDataUrl('data:image/png;base64,bm90LWEtcmVhbC1wbmdmaWxl')
+    );
+    assert.throws(() =>
+      validateImageBuffer(Buffer.from('not-a-png'), 'image/png', 1024)
+    );
+    assert.ok(
+      validateImageBuffer(
+        Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+        'image/png',
+        1024
+      )
     );
   });
 

@@ -48,6 +48,38 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
   return false;
 }
 
+export function validateImageBuffer(
+  rawBuffer: Uint8Array | Buffer,
+  mimeType: string,
+  maxBytes = MAX_EVIDENCE_IMAGE_BYTES
+): ValidatedImage {
+  const normalizedMime = mimeType.split(';')[0].trim().toLowerCase();
+  if (
+    normalizedMime !== 'image/png' &&
+    normalizedMime !== 'image/jpeg' &&
+    normalizedMime !== 'image/webp'
+  ) {
+    throw new Error('Formato de imagen no permitido. Suba únicamente PNG, JPG o WebP.');
+  }
+
+  const buffer = Buffer.isBuffer(rawBuffer) ? rawBuffer : Buffer.from(rawBuffer);
+  if (buffer.byteLength === 0 || buffer.byteLength > maxBytes) {
+    throw new Error(`La imagen excede el tamaño máximo permitido (${Math.round(maxBytes / 1024)} KB).`);
+  }
+
+  if (!hasValidMagicBytes(buffer, normalizedMime)) {
+    throw new Error('El contenido binario de la imagen no coincide con un archivo PNG, JPG o WebP válido.');
+  }
+
+  const extension =
+    normalizedMime === 'image/png' ? 'png' : normalizedMime === 'image/webp' ? 'webp' : 'jpg';
+  return {
+    mimeType: normalizedMime as ValidatedImage['mimeType'],
+    extension,
+    buffer,
+  };
+}
+
 export function validateImageDataUrl(
   dataUrl: string,
   maxBytes = MAX_EVIDENCE_IMAGE_BYTES
@@ -70,16 +102,7 @@ export function validateImageDataUrl(
   }
 
   const buffer = Buffer.from(base64Body, 'base64');
-  if (buffer.byteLength === 0 || buffer.byteLength > maxBytes) {
-    throw new Error(`La imagen excede el tamaño máximo permitido (${Math.round(maxBytes / 1024)} KB).`);
-  }
-
-  if (!hasValidMagicBytes(buffer, mimeType)) {
-    throw new Error('El contenido binario de la imagen no coincide con un archivo PNG, JPG o WebP válido.');
-  }
-
-  const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
-  return { mimeType, extension, buffer };
+  return validateImageBuffer(buffer, mimeType, maxBytes);
 }
 
 export function validateSignatureDataUrl(sigData: string): string {
