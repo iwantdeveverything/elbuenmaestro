@@ -4,6 +4,7 @@ import { isProductionEnv } from './env.ts';
 export const ADMIN_SESSION_COOKIE = 'ebm_admin_session';
 export const MAESTRO_SESSION_COOKIE = 'ebm_maestro_session';
 export const CLIENTE_TICKET_COOKIE = 'ebm_cliente_ticket';
+export const OTP_TX_COOKIE = 'ebm_otp_tx';
 
 const KNOWN_PLACEHOLDER_SECRETS = new Set([
   'replace-with-at-least-32-random-characters',
@@ -34,7 +35,21 @@ export interface ClienteTicketSessionPayload {
   exp: number;
 }
 
-type SessionPayload = AdminSessionPayload | MaestroSessionPayload | ClienteTicketSessionPayload;
+export interface OtpTransactionPayload {
+  role: 'otp_tx';
+  phoneE164: string;
+  purpose: string;
+  ipHash: string;
+  jti: string;
+  iat: number;
+  exp: number;
+}
+
+type SessionPayload =
+  | AdminSessionPayload
+  | MaestroSessionPayload
+  | ClienteTicketSessionPayload
+  | OtpTransactionPayload;
 
 let devFallbackSecret: Buffer | null = null;
 const revokedJtis = new Map<string, number>();
@@ -133,6 +148,14 @@ export function verifySessionToken<T extends SessionPayload>(
     if (expectedRole === 'cliente_ticket' && !(parsed as Partial<ClienteTicketSessionPayload>).codigo) {
       return null;
     }
+    if (
+      expectedRole === 'otp_tx' &&
+      (!(parsed as Partial<OtpTransactionPayload>).phoneE164 ||
+        !(parsed as Partial<OtpTransactionPayload>).purpose ||
+        !(parsed as Partial<OtpTransactionPayload>).ipHash)
+    ) {
+      return null;
+    }
 
     return parsed as T;
   } catch {
@@ -226,6 +249,54 @@ export function verifyClienteTicketSessionCookie(
   );
   if (!verified) return null;
   if (verified.codigo !== expectedCodigo.trim().toUpperCase()) return null;
+  return verified;
+}
+
+function hashClientIp(ip: string): string {
+  return createHash('sha256').update(ip.trim(), 'utf8').digest('hex').slice(0, 16);
+}
+
+/**
+ * Creates a short-lived Turnstile-attested OTP transaction token bound to phone, purpose, and client IP.
+ */
+export function createOtpTransactionToken(
+  phoneE164: string,
+  purpose: string,
+  clientIp: string,
+  ttlSeconds = 300,
+  secretOverride?: string
+): string {
+  const now = Date.now();
+  return signSessionToken(
+    {
+      role: 'otp_tx',
+      phoneE164,
+      purpose,
+      ipHash: hashClientIp(clientIp),
+      jti: randomBytes(16).toString('hex'),
+      iat: now,
+      exp: now + ttlSeconds * 1000,
+    },
+    secretOverride
+  );
+}
+
+export function verifyOtpTransactionToken(
+  cookieValue: string | undefined | null,
+  expectedPhoneE164: string,
+  expectedPurpose: string,
+  clientIp: string,
+  secretOverride?: string
+): OtpTransactionPayload | null {
+  const verified = verifySessionToken<OtpTransactionPayload>(cookieValue, 'otp_tx', secretOverride);
+  if (!verified) return null;
+  if (
+    !verifySecretConstantTime(verified.phoneE164, expectedPhoneE164) ||
+    !verifySecretConstantTime(verified.purpose, expectedPurpose) ||
+    !verifySecretConstantTime(verified.ipHash, hashClientIp(clientIp))
+  ) {
+    return null;
+  }
   return verified;
 }
 

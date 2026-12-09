@@ -867,6 +867,7 @@ function getGroupKey(estado: string): string {
       }
       toast('Código enviado a tu WhatsApp', 'success');
     } else if (err) {
+      (window as any).turnstile?.reset?.();
       err.textContent = result.error || 'No se pudo enviar el código por WhatsApp.';
       err.hidden = false;
     }
@@ -887,7 +888,6 @@ function getGroupKey(estado: string): string {
         phone: activeMaestroPhone,
         code: fd.get('code'),
         purpose: 'maestro_login',
-        turnstileToken: otpReqForm?.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value || '',
       }),
     });
     const result = await res.json();
@@ -903,6 +903,7 @@ function getGroupKey(estado: string): string {
   });
 
   document.getElementById('btn-maestro-otp-back')?.addEventListener('click', () => {
+    (window as any).turnstile?.reset?.();
     if (otpVerifyForm) otpVerifyForm.hidden = true;
     if (otpReqForm) otpReqForm.hidden = false;
   });

@@ -672,8 +672,8 @@ export class SupabaseTicketRepository implements TicketRepository {
 
     await this.appendTicketEvent({
       ticketId: input.ticketId,
-      actorRol: 'maestro',
-      actorNombre: current.maestro?.nombre || 'Maestro Albañil',
+      actorRol: input.actorRol ?? 'maestro',
+      actorNombre: input.actorNombre || current.maestro?.nombre || 'Maestro Albañil',
       eventType: 'material.added',
       summary: `Material registrado: ${input.concepto.trim()} (${input.cantidad.trim()}).`,
       payload: { costoEstimado: input.costoEstimado, estado: input.estado },
@@ -747,8 +747,8 @@ export class SupabaseTicketRepository implements TicketRepository {
 
     await this.appendTicketEvent({
       ticketId: current.id,
-      actorRol: 'maestro',
-      actorNombre: current.maestro?.nombre || 'Coordinación EBM',
+      actorRol: input.actorRol ?? 'maestro',
+      actorNombre: input.actorNombre || current.maestro?.nombre || 'Coordinación EBM',
       eventType: 'hito.created',
       summary: `Partida #${nextOrden} creada: ${input.titulo.trim()} (${input.pesoPorcentaje}%).`,
       payload: { orden: nextOrden, pesoPorcentaje: input.pesoPorcentaje },

@@ -463,6 +463,8 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           estado: String(body.estado || 'pendiente_compra') as MaterialEstado,
           comprobanteUrl,
           notas: body.notas ? String(body.notas) : null,
+          actorRol: actor.isAdmin ? 'admin' : 'maestro',
+          actorNombre: actor.actorNombre,
         });
         return jsonResponse({
           ok: true,
@@ -523,6 +525,8 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           descripcion: body.descripcion ? String(body.descripcion) : '',
           pesoPorcentaje: Number(body.pesoPorcentaje),
           orden: body.orden ? Number(body.orden) : undefined,
+          actorRol: actor.isAdmin ? 'admin' : 'maestro',
+          actorNombre: actor.actorNombre,
         });
         return jsonResponse({
           ok: true,

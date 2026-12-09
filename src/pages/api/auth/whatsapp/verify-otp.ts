@@ -6,9 +6,12 @@ import { verifyPinHash } from '../../../../modules/security/pinHash.ts';
 import {
   CLIENTE_TICKET_COOKIE,
   MAESTRO_SESSION_COOKIE,
+  OTP_TX_COOKIE,
   buildSessionCookieOptions,
   createClienteTicketSessionToken,
   createMaestroSessionToken,
+  revokeSessionToken,
+  verifyOtpTransactionToken,
 } from '../../../../modules/security/session.ts';
 import { getTicketRepository } from '../../../../modules/tickets/infrastructure/repositoryFactory.ts';
 import type { OtpPurpose } from '../../../../modules/tickets/domain/types.ts';
@@ -67,11 +70,6 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
     return Response.json({ ok: false, error: 'Solicitud JSON inválida.' }, { status: 400 });
   }
 
-  const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
-  if (!turnstile.ok) {
-    return Response.json({ ok: false, error: turnstile.error }, { status: 403 });
-  }
-
   const purpose = (body.purpose || 'unified_login') as OtpPurpose;
   if (!ALLOWED_PURPOSES.has(purpose)) {
     return Response.json({ ok: false, error: 'Propósito OTP inválido.' }, { status: 400 });
@@ -84,6 +82,18 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       { ok: false, error: 'Ingresa tu número y el código de 6 dígitos recibido en WhatsApp.' },
       { status: 400 }
     );
+  }
+
+  // Avoid consuming a single-use Turnstile token twice when step 1 already issued a signed `otp_tx` cookie
+  const rawOtpTxCookie = cookies.get(OTP_TX_COOKIE)?.value;
+  const hasValidTxProof = Boolean(
+    verifyOtpTransactionToken(rawOtpTxCookie, phoneE164, purpose, clientIp)
+  );
+  if (!hasValidTxProof) {
+    const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
+    if (!turnstile.ok) {
+      return Response.json({ ok: false, error: turnstile.error }, { status: 403 });
+    }
   }
 
   const phoneLimit = checkRateLimit(`wa_otp_ver:phone:${phoneE164}`, {
@@ -126,6 +136,11 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
     }
   }
 
+  if (rawOtpTxCookie) {
+    revokeSessionToken(rawOtpTxCookie, 'otp_tx');
+    cookies.delete(OTP_TX_COOKIE, { path: '/' });
+  }
+
   if (purpose === 'maestro_login' || purpose === 'unified_login') {
     const maestro = await repo.getMaestroByPhone(phoneE164);
     if (maestro && maestro.activo) {
@@ -135,9 +150,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
       const token = createMaestroSessionToken(maestro.id, 60 * 60 * 12);
       cookies.set(MAESTRO_SESSION_COOKIE, token, buildSessionCookieOptions(60 * 60 * 12, url));
 
-      if (purpose === 'maestro_login') {
-        return Response.json({ ok: true, role: 'maestro', maestro, redirectTo: '/maestro' });
-      }
+      return Response.json({ ok: true, role: 'maestro', maestro, redirectTo: '/maestro' });
     } else if (purpose === 'maestro_login') {
       return Response.json(
         { ok: false, error: 'Tu número no está registrado como maestro activo.' },

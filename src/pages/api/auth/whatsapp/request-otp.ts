@@ -4,6 +4,11 @@ import { validateJsonMutationRequest } from '../../../../modules/security/csrf.t
 import { checkRateLimit, getClientIp } from '../../../../modules/security/rateLimit.ts';
 import { verifyTurnstileToken } from '../../../../modules/security/turnstile.ts';
 import { hashPin } from '../../../../modules/security/pinHash.ts';
+import {
+  OTP_TX_COOKIE,
+  buildSessionCookieOptions,
+  createOtpTransactionToken,
+} from '../../../../modules/security/session.ts';
 import { getTicketRepository } from '../../../../modules/tickets/infrastructure/repositoryFactory.ts';
 import type { OtpPurpose } from '../../../../modules/tickets/domain/types.ts';
 import {
@@ -34,7 +39,7 @@ function isSupabasePhoneHookEnabled(): boolean {
   return val.trim().toLowerCase() === 'true';
 }
 
-export const POST: APIRoute = async ({ request, url, clientAddress }) => {
+export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) => {
   const csrf = validateJsonMutationRequest(request, url);
   if (!csrf.ok) {
     return Response.json({ ok: false, error: csrf.error }, { status: csrf.status ?? 403 });
@@ -95,10 +100,13 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
 
   const repo = getTicketRepository();
 
+  const txToken = createOtpTransactionToken(phoneE164, purpose, clientIp, 300);
+
   if (purpose === 'maestro_login') {
     const maestro = await repo.getMaestroByPhone(phoneE164);
     if (!maestro || !maestro.activo) {
       // Anti-enumeration response while avoiding unnecessary Meta template spend
+      cookies.set(OTP_TX_COOKIE, txToken, buildSessionCookieOptions(300, url));
       return Response.json({
         ok: true,
         maskedPhone: maskPhoneForDisplay(phoneE164),
@@ -127,6 +135,7 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
         { status: 502 }
       );
     }
+    cookies.set(OTP_TX_COOKIE, txToken, buildSessionCookieOptions(300, url));
     return Response.json({
       ok: true,
       mode: 'supabase_hook',
@@ -172,6 +181,7 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
       status: 'sent',
     });
 
+    cookies.set(OTP_TX_COOKIE, txToken, buildSessionCookieOptions(300, url));
     return Response.json({
       ok: true,
       mode: 'meta_direct',

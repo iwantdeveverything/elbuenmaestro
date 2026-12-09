@@ -840,8 +840,8 @@ export class LocalFallbackTicketRepository implements TicketRepository {
 
     ticket.updatedAt = now;
     this.pushEvent(ticket, {
-      actorRol: 'maestro',
-      actorNombre: 'Maestro Albañil',
+      actorRol: input.actorRol ?? 'maestro',
+      actorNombre: input.actorNombre || 'Maestro Albañil',
       eventType: 'material.added',
       summary: `Material registrado: ${input.concepto.trim()} (${input.cantidad.trim()}).`,
       payload: { costoEstimado: input.costoEstimado, estado: input.estado },
@@ -909,8 +909,8 @@ export class LocalFallbackTicketRepository implements TicketRepository {
     ticket.updatedAt = now;
 
     this.pushEvent(ticket, {
-      actorRol: 'maestro',
-      actorNombre: 'Coordinación EBM',
+      actorRol: input.actorRol ?? 'maestro',
+      actorNombre: input.actorNombre || 'Coordinación EBM',
       eventType: 'hito.created',
       summary: `Partida #${orden} creada: ${hito.titulo} (${hito.pesoPorcentaje}%).`,
       payload: { orden, pesoPorcentaje: hito.pesoPorcentaje },

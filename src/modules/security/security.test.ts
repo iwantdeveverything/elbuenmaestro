@@ -6,11 +6,13 @@ import {
   createAdminSessionToken,
   createClienteTicketSessionToken,
   createMaestroSessionToken,
+  createOtpTransactionToken,
   revokeSessionToken,
   verifyAdminSessionCookie,
   verifyClientAccessToken,
   verifyClienteTicketSessionCookie,
   verifyMaestroSessionCookie,
+  verifyOtpTransactionToken,
   verifyPhoneLast4ConstantTime,
   verifySecretConstantTime,
 } from './session.ts';
@@ -57,6 +59,29 @@ describe('security/session', () => {
     const cToken = createClienteTicketSessionToken('ebm-2026-canc', 60, TEST_SECRET);
     assert.ok(verifyClienteTicketSessionCookie(cToken, 'EBM-2026-CANC', TEST_SECRET));
     assert.equal(verifyClienteTicketSessionCookie(cToken, 'EBM-2026-OBRA', TEST_SECRET), null);
+
+    const txToken = createOtpTransactionToken(
+      '+529981112233',
+      'maestro_login',
+      '1.2.3.4',
+      300,
+      TEST_SECRET
+    );
+    assert.ok(
+      verifyOtpTransactionToken(txToken, '+529981112233', 'maestro_login', '1.2.3.4', TEST_SECRET)
+    );
+    assert.equal(
+      verifyOtpTransactionToken(txToken, '+529989999999', 'maestro_login', '1.2.3.4', TEST_SECRET),
+      null
+    );
+    assert.equal(
+      verifyOtpTransactionToken(txToken, '+529981112233', 'cliente_verify', '1.2.3.4', TEST_SECRET),
+      null
+    );
+    assert.equal(
+      verifyOtpTransactionToken(txToken, '+529981112233', 'maestro_login', '5.6.7.8', TEST_SECRET),
+      null
+    );
   });
 
   it('verifies client capability tokens and phone last-4 digits in constant time', () => {

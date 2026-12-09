@@ -228,6 +228,8 @@ export interface AddMaterialInput {
   estado: MaterialEstado;
   comprobanteUrl?: string | null;
   notas?: string | null;
+  actorRol?: AutorRol;
+  actorNombre?: string;
 }
 
 export interface CreateMaestroInput {
@@ -243,6 +245,8 @@ export interface CreateHitoInput {
   descripcion?: string;
   pesoPorcentaje: number;
   orden?: number;
+  actorRol?: AutorRol;
+  actorNombre?: string;
 }
 
 export interface UpdateHitoEstadoInput {

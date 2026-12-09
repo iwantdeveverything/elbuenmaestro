@@ -935,6 +935,7 @@ const CLIENT_PROCESS_STEPS = [
       }
       (window as any).__ebmToast?.('Código enviado a tu WhatsApp', 'success');
     } else if (err) {
+      (window as any).turnstile?.reset?.();
       err.textContent = data.error || 'No se pudo enviar el código.';
       err.hidden = false;
     }
@@ -956,7 +957,6 @@ const CLIENT_PROCESS_STEPS = [
         code: fd.get('code'),
         purpose: 'cliente_verify',
         codigo: verifyConfirmForm.dataset.codigo,
-        turnstileToken: verifyReqForm?.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value || '',
       }),
     });
     const data = await res.json();
