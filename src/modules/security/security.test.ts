@@ -176,3 +176,27 @@ describe('security/rateLimit', () => {
     assert.equal(checkRateLimit('login:1.2.3.4', cfg, 12_500).allowed, true);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { CSP_HEADER } from './csp.ts';
+
+describe('security/csp parity & hardening', () => {
+  it('keeps Astro middleware CSP synchronized with vercel.json and allows GA4 + Turnstile', () => {
+    const vercelConfig = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8')
+    ) as { headers?: Array<{ headers?: Array<{ key: string; value: string }> }> };
+
+    const cspEntry = vercelConfig.headers?.[0]?.headers?.find(
+      (h) => h.key === 'Content-Security-Policy'
+    );
+
+    assert.ok(cspEntry, 'vercel.json must define Content-Security-Policy');
+    assert.equal(cspEntry.value, CSP_HEADER);
+    assert.match(CSP_HEADER, /https:\/\/www\.googletagmanager\.com/);
+    assert.match(CSP_HEADER, /https:\/\/www\.google-analytics\.com/);
+    assert.match(CSP_HEADER, /https:\/\/challenges\.cloudflare\.com/);
+    assert.match(CSP_HEADER, /object-src 'none'/);
+    assert.match(CSP_HEADER, /frame-ancestors 'none'/);
+  });
+});

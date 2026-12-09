@@ -33,3 +33,6 @@ pnpm-debug.log*
 scratch/
 .vercel
 .env*
+
+# Google OAuth client secrets (never commit)
+client_secret*.json

@@ -1,9 +1,13 @@
 ---
+import { getTurnstileSiteKey } from '../modules/security/turnstile';
+
 interface Props {
   locationName?: string;
+  service?: string;
 }
 
-const { locationName } = Astro.props;
+const { locationName, service = 'Albañilería General' } = Astro.props;
+const turnstileSiteKey = getTurnstileSiteKey();
 
 const locations = [
   "Zona Hotelera",
@@ -20,7 +24,7 @@ const locations = [
 ];
 ---
 
-<form id="lead-form" class="lead-form" novalidate>
+<form id="lead-form" class="lead-form" data-service={service} novalidate>
   <div id="form-error-summary" class="error-summary" role="alert" aria-live="polite" style="display: none;"></div>
   
   <div class="input-group">
@@ -75,6 +79,10 @@ const locations = [
     <span class="error-message" id="error-lead-description" aria-live="polite"></span>
   </div>
 
+  {turnstileSiteKey && (
+    <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+  )}
+
   <button type="submit" class="btn-submit" id="btn-submit-lead">
     <span class="btn-text">Enviar Solicitud</span>
     <span class="spinner" aria-hidden="true" style="display: none;"></span>
@@ -83,11 +91,21 @@ const locations = [
 
 <div id="form-success-message" class="success-message" role="alert" aria-live="polite" style="display: none;">
   <div class="success-icon">✨</div>
-  <h4>¡Solicitud Recibida!</h4>
-  <p>Gracias por confiar en <strong>El Buen Maestro</strong>. Nos pondremos en contacto contigo en menos de 24 horas para darte un presupuesto sin compromiso.</p>
+  <h4>¡Ticket Generado: <span id="lead-ticket-code"></span>!</h4>
+  <p>Tu solicitud quedó registrada en nuestra plataforma. Puedes seguir el avance en tiempo real o enviarnos tu código por WhatsApp.</p>
+  <div style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 1rem;">
+    <a id="lead-ticket-link" href="/ticket" class="btn-submit" style="text-decoration: none;">Seguir mi Obra en Línea</a>
+    <a id="lead-whatsapp-link" href="https://wa.me/529984934110" target="_blank" rel="noopener noreferrer" class="btn-submit" style="background: #25d366; color: #0b0d10; text-decoration: none;" data-track-event="whatsapp_click" data-track-location="lead_form_success">Continuar por WhatsApp</a>
+  </div>
 </div>
 
+{turnstileSiteKey && (
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+)}
+
 <script>
+  import { trackEvent } from '../utils/analytics';
+
   document.addEventListener('astro:page-load', () => {
     const form = document.getElementById('lead-form') as HTMLFormElement | null;
     const submitBtn = document.getElementById('btn-submit-lead') as HTMLButtonElement | null;
@@ -98,7 +116,7 @@ const locations = [
     const btnText = submitBtn.querySelector('.btn-text');
     const spinner = submitBtn.querySelector('.spinner') as HTMLElement | null;
 
-    const handleSubmit = (e: Event) => {
+    const handleSubmit = async (e: Event) => {
       e.preventDefault();
 
       // Reset previous error states
@@ -125,21 +143,23 @@ const locations = [
       const phone = formData.get('phone') as string;
       const location = formData.get('location') as string;
       const description = formData.get('description') as string;
+      const turnstileToken = (formData.get('cf-turnstile-response') as string) || '';
+      const service = form.dataset.service || 'Albañilería General';
 
-      if (!name || name.trim() === '') {
+      if (!name || name.trim().length < 2) {
         showError('lead-name', 'Por favor, introduce tu nombre completo.');
         isValid = false;
       }
-      if (!phone || phone.trim() === '') {
-        showError('lead-phone', 'Por favor, introduce tu teléfono de contacto.');
+      if (!phone || phone.replace(/\D/g, '').length < 7) {
+        showError('lead-phone', 'Por favor, introduce un teléfono válido (mínimo 7 dígitos).');
         isValid = false;
       }
       if (!location) {
         showError('lead-location', 'Por favor, selecciona la ubicación de tu proyecto.');
         isValid = false;
       }
-      if (!description || description.trim() === '') {
-        showError('lead-description', 'Por favor, describe los detalles del trabajo.');
+      if (!description || description.trim().length < 10) {
+        showError('lead-description', 'Por favor, describe tu proyecto (mínimo 10 caracteres).');
         isValid = false;
       }
 
@@ -151,19 +171,51 @@ const locations = [
         return;
       }
 
-      // If valid, start submit sequence
       try {
         setLoading(true);
 
-        const whatsappBase = 'https://wa.me/529984934110';
-        const messageText = `Hola, me gustaría solicitar un presupuesto.
-*Nombre:* ${name.trim()}
-*Teléfono:* ${phone.trim()}
-*Ubicación:* ${location}
-*Detalles del proyecto:* ${description.trim()}`;
-        const whatsappUrl = `${whatsappBase}?text=${encodeURIComponent(messageText)}`;
+        const res = await fetch('/api/tickets/lead', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name.trim(),
+            phone: phone.trim(),
+            location,
+            description: description.trim(),
+            service,
+            turnstileToken,
+          }),
+        });
 
-        window.location.href = whatsappUrl;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          codigo?: string;
+          trackingUrl?: string;
+          whatsappUrl?: string;
+        };
+
+        if (!res.ok || !data.ok || !data.codigo) {
+          throw new Error(data.error || 'No pudimos registrar tu solicitud.');
+        }
+
+        trackEvent('generate_lead', {
+          lead_location: location,
+          lead_service: service,
+          ticket_codigo: data.codigo,
+        });
+
+        const successBox = document.getElementById('form-success-message');
+        const codeSpan = document.getElementById('lead-ticket-code');
+        const ticketLink = document.getElementById('lead-ticket-link') as HTMLAnchorElement | null;
+        const waLink = document.getElementById('lead-whatsapp-link') as HTMLAnchorElement | null;
+
+        if (codeSpan) codeSpan.textContent = data.codigo;
+        if (ticketLink && data.trackingUrl) ticketLink.href = data.trackingUrl;
+        if (waLink && data.whatsappUrl) waLink.href = data.whatsappUrl;
+
+        form.style.display = 'none';
+        if (successBox) successBox.style.display = 'block';
       } catch (err: any) {
         if (errorSummary) {
           errorSummary.textContent = err.message || 'No pudimos procesar tu solicitud. Inténtalo más tarde.';

@@ -11,6 +11,8 @@ const { overallRating, totalReviews, googleMapsUrl } = googleReviewsData;
     rel="noopener noreferrer"
     class="badge-link"
     title={`Ver las ${totalReviews} opiniones en Google Maps`}
+    data-track-event="review_badge_click"
+    data-track-location="floating_badge"
   >
     <div class="google-icon-wrapper">
       <svg class="google-logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

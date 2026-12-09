@@ -1,0 +1,66 @@
+---
+interface Props {
+  variant?: 'amber' | 'success' | 'warning' | 'danger' | 'neutral';
+  size?: 'sm' | 'md';
+  class?: string;
+}
+
+const { variant = 'amber', size = 'md', class: className = '' } = Astro.props;
+---
+
+<span class:list={['ebm-badge', `ebm-badge--${variant}`, `ebm-badge--${size}`, className]}>
+  <slot />
+</span>
+
+<style>
+  .ebm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-weight: 600;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid transparent;
+    line-height: 1.2;
+  }
+
+  .ebm-badge--sm {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  .ebm-badge--md {
+    padding: 0.35rem 0.85rem;
+    font-size: 0.85rem;
+  }
+
+  .ebm-badge--amber {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--primary, #f59e0b);
+    border-color: rgba(245, 158, 11, 0.3);
+  }
+
+  .ebm-badge--success {
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--success, #10b981);
+    border-color: rgba(16, 185, 129, 0.3);
+  }
+
+  .ebm-badge--warning {
+    background: rgba(234, 88, 12, 0.16);
+    color: #fb923c;
+    border-color: rgba(234, 88, 12, 0.35);
+  }
+
+  .ebm-badge--danger {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.3);
+  }
+
+  .ebm-badge--neutral {
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-muted, #94a3b8);
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+</style>

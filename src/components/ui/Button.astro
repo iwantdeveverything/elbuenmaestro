@@ -1,0 +1,170 @@
+---
+interface Props {
+  variant?: 'primary' | 'secondary' | 'whatsapp' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  fullWidth?: boolean;
+  target?: string;
+  rel?: string;
+  class?: string;
+  trackEvent?: string;
+  trackLocation?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+  id?: string;
+}
+
+const {
+  variant = 'primary',
+  size = 'md',
+  href,
+  type = 'button',
+  fullWidth = false,
+  target,
+  rel,
+  class: className = '',
+  trackEvent,
+  trackLocation,
+  ariaLabel,
+  disabled = false,
+  id,
+} = Astro.props;
+
+const classes = [
+  'ebm-btn',
+  `ebm-btn--${variant}`,
+  `ebm-btn--${size}`,
+  fullWidth && 'ebm-btn--full',
+  className,
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+{href ? (
+  <a
+    id={id}
+    href={href}
+    target={target}
+    rel={rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined)}
+    class={classes}
+    aria-label={ariaLabel}
+    data-track-event={trackEvent}
+    data-track-location={trackLocation}
+  >
+    <slot />
+  </a>
+) : (
+  <button
+    id={id}
+    type={type}
+    disabled={disabled}
+    class={classes}
+    aria-label={ariaLabel}
+    data-track-event={trackEvent}
+    data-track-location={trackLocation}
+  >
+    <slot />
+  </button>
+)}
+
+<style>
+  .ebm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-weight: 600;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid transparent;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+      background-color var(--duration-fast, 200ms) ease,
+      border-color var(--duration-fast, 200ms) ease,
+      box-shadow var(--duration-fast, 200ms) ease;
+  }
+
+  .ebm-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring-glow, 0 0 0 3px rgba(245, 158, 11, 0.35));
+  }
+
+  .ebm-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .ebm-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .ebm-btn--sm {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.875rem;
+  }
+
+  .ebm-btn--md {
+    padding: 0.65rem 1.25rem;
+    font-size: 0.95rem;
+  }
+
+  .ebm-btn--lg {
+    padding: 0.85rem 1.65rem;
+    font-size: 1.05rem;
+  }
+
+  .ebm-btn--full {
+    width: 100%;
+  }
+
+  .ebm-btn--primary {
+    background: var(--primary, #f59e0b);
+    color: #0b0d10;
+  }
+
+  .ebm-btn--primary:hover:not(:disabled) {
+    background: var(--primary-hover, #d97706);
+    transform: translateY(-1px);
+  }
+
+  .ebm-btn--secondary {
+    background: var(--glass-bg-card, rgba(19, 23, 30, 0.75));
+    color: var(--text-dark, #f1f5f9);
+    border-color: var(--glass-border, rgba(255, 255, 255, 0.08));
+  }
+
+  .ebm-btn--secondary:hover:not(:disabled) {
+    border-color: var(--primary, #f59e0b);
+  }
+
+  .ebm-btn--whatsapp {
+    background: var(--whatsapp, #25d366);
+    color: #0b0d10;
+  }
+
+  .ebm-btn--whatsapp:hover:not(:disabled) {
+    background: var(--whatsapp-hover, #128c7e);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .ebm-btn--ghost {
+    background: transparent;
+    color: var(--text-dark, #f1f5f9);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .ebm-btn--ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .ebm-btn--danger {
+    background: var(--danger, #ef4444);
+    color: #ffffff;
+  }
+</style>

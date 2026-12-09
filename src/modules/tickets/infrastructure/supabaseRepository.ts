@@ -257,6 +257,7 @@ export class SupabaseTicketRepository implements TicketRepository {
         estado,
         cliente_nombre: input.clienteNombre.trim(),
         cliente_telefono: input.clienteTelefono.trim(),
+        cliente_user_id: input.clienteUserId || null,
         zona: input.zona.trim(),
         direccion_referencia: (input.direccionReferencia ?? '').trim(),
         servicio_solicitado: input.servicioSolicitado.trim(),

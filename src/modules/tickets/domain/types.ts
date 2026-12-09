@@ -82,6 +82,7 @@ export interface TicketObra {
 export interface CreateTicketInput {
   clienteNombre: string;
   clienteTelefono: string;
+  clienteUserId?: string | null;
   zona: string;
   direccionReferencia?: string;
   servicioSolicitado: string;

@@ -1,0 +1,198 @@
+---
+import { createClient } from '@supabase/supabase-js';
+import PlatformLayout from '../../layouts/PlatformLayout.astro';
+import Card from '../../components/ui/Card.astro';
+import Badge from '../../components/ui/Badge.astro';
+import Button from '../../components/ui/Button.astro';
+import Alert from '../../components/ui/Alert.astro';
+import {
+  AUTH_ACCESS_COOKIE,
+  getAuthenticatedProfile,
+  getSupabaseAuthEnv,
+} from '../../modules/auth/supabaseAuth.ts';
+
+export const prerender = false;
+
+const profile = await getAuthenticatedProfile(Astro.cookies);
+if (!profile) {
+  return Astro.redirect('/login?next=/mi-cuenta');
+}
+
+interface ClientTicketRow {
+  codigo: string;
+  servicio_solicitado: string;
+  zona: string;
+  estado: string;
+  porcentaje_avance: number;
+  created_at: string;
+}
+
+let tickets: ClientTicketRow[] = [];
+const env = getSupabaseAuthEnv();
+const accessToken = Astro.cookies.get(AUTH_ACCESS_COOKIE)?.value;
+
+if (env && accessToken) {
+  const client = createClient(env.url, env.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+  });
+  const { data } = await client
+    .from('tickets')
+    .select('codigo, servicio_solicitado, zona, estado, porcentaje_avance, created_at')
+    .eq('cliente_user_id', profile.id)
+    .order('created_at', { ascending: false });
+
+  if (Array.isArray(data)) {
+    tickets = data as ClientTicketRow[];
+  }
+}
+---
+
+<PlatformLayout
+  title="Mi Cuenta"
+  subtitle="Gestiona tus solicitudes, presupuestos y seguimiento de obra."
+  roleBadge={profile.role.toUpperCase()}
+>
+  <div class="account-grid">
+    <Card variant="elevated" padding="lg">
+      <div class="profile-row">
+        {profile.avatarUrl && (
+          <img
+            src={profile.avatarUrl}
+            alt={profile.fullName || 'Avatar'}
+            width="56"
+            height="56"
+            class="profile-avatar"
+            referrerpolicy="no-referrer"
+          />
+        )}
+        <div>
+          <Badge variant="success" size="sm">{profile.role}</Badge>
+          <h2 class="profile-name">{profile.fullName || 'Usuario'}</h2>
+          <p class="profile-email">{profile.email}</p>
+        </div>
+      </div>
+
+      <div class="profile-actions">
+        <Button href="/#contacto" variant="primary" size="md">Nueva Cotización</Button>
+        <Button id="btn-logout" variant="ghost" size="md">Cerrar Sesión</Button>
+      </div>
+    </Card>
+
+    <Card variant="default" padding="lg">
+      <h3>Mis Obras y Tickets</h3>
+      {tickets.length === 0 ? (
+        <Alert variant="info" class="empty-tickets">
+          Aún no tienes tickets vinculados a tu cuenta. Si ya tienes un código, consúltalo en{' '}
+          <a href="/ticket" style="color: inherit; text-decoration: underline;">Seguir Obra</a>.
+        </Alert>
+      ) : (
+        <ul class="ticket-list">
+          {tickets.map((t) => (
+            <li class="ticket-item">
+              <div>
+                <strong>{t.codigo}</strong> — {t.servicio_solicitado} ({t.zona})
+                <div class="ticket-meta">Estado: {t.estado} · Avance: {t.porcentaje_avance}%</div>
+              </div>
+              <Button href={`/ticket/${t.codigo}`} variant="secondary" size="sm">Ver</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  </div>
+
+  <script>
+    const logoutBtn = document.getElementById('btn-logout') as HTMLButtonElement | null;
+    logoutBtn?.addEventListener('click', async () => {
+      logoutBtn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const data = (await res.json()) as { redirectTo?: string };
+        window.location.href = data.redirectTo || '/login';
+      } catch {
+        window.location.href = '/login';
+      }
+    });
+  </script>
+</PlatformLayout>
+
+<style>
+  .account-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  @media (max-width: 820px) {
+    .account-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .profile-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .profile-avatar {
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    object-fit: cover;
+  }
+
+  .profile-name {
+    margin: 0.35rem 0 0.15rem;
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+  }
+
+  .profile-email {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  .profile-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .empty-tickets {
+    margin-top: 1rem;
+  }
+
+  .ticket-list {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .ticket-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+    background: rgba(11, 13, 16, 0.55);
+  }
+
+  .ticket-meta {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+</style>

@@ -28,6 +28,6 @@ const { title, description, h1, type, service, landmarks } = entry.data;
   <Content />
   <GoogleReviewsSection />
   <PlatformShowcase />
-  <LeadForm slot="lead-form" />
+  <LeadForm slot="lead-form" service={service} />
   <SiloLinks slot="silo-links" page={entry} />
 </Layout>

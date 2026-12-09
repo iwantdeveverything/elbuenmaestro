@@ -3,8 +3,9 @@ import { ClientRouter } from 'astro:transitions';
 import CookieBanner from '../components/CookieBanner.astro';
 import GoogleReviewBadge from '../components/GoogleReviewBadge.astro';
 import WhatsAppFloating from '../components/WhatsAppFloating.astro';
-import { PHONE_DISPLAY, PHONE_SCHEMA, getWhatsAppUrl } from '../config/site';
+import { HUBS, PHONE_DISPLAY, PHONE_SCHEMA, SAME_AS_URLS, SITE_URL, getWhatsAppUrl } from '../config/site';
 import googleReviewsData from '../data/googleReviews.json';
+import '../styles/tokens.css';
 import '../styles/global.css';
 
 interface Props {
@@ -31,18 +32,10 @@ const {
   neighborhoodContext
 } = Astro.props;
 
-const SITE = 'https://elbuenmaestro.vercel.app';
+const SITE = SITE_URL.replace(/\/+$/, '');
 const OG_IMAGE = `${SITE}/og-image.png`;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE);
-
-// Hub metadata for nav/footer and schema
-const HUBS = [
-  { slug: 'construccion-bardas', label: 'Construcción de Bardas', shortLabel: 'Bardas' },
-  { slug: 'pisos-azulejos', label: 'Pisos y Azulejos', shortLabel: 'Pisos' },
-  { slug: 'remodelacion-acabados', label: 'Remodelación y Acabados', shortLabel: 'Acabados' },
-  { slug: 'reparaciones-estructurales', label: 'Reparaciones Estructurales', shortLabel: 'Reparaciones' },
-];
 
 // Breadcrumb trail
 const isHome = type === 'hub' && !parentHub && !locationName;
@@ -88,6 +81,7 @@ const schemaGraph: object[] = [
     },
     "priceRange": "$$",
     "openingHours": "Mo-Sa 07:00-19:00",
+    "sameAs": [...SAME_AS_URLS],
     "aggregateRating": {
       "@type": "AggregateRating",
       "ratingValue": googleReviewsData.overallRating,
@@ -218,12 +212,15 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
             <a href={`/${hub.slug}`} class="nav-link">{hub.shortLabel}</a>
           ))}
           <a href="/ticket" class="nav-link">Seguir Obra</a>
+          <a href="/login" class="nav-link">Mi Cuenta</a>
           <a
             href={getWhatsAppUrl()}
             target="_blank"
             rel="noopener noreferrer"
             class="btn-whatsapp-header"
             aria-label="Contactar por WhatsApp"
+            data-track-event="whatsapp_click"
+            data-track-location="header"
           >
             <svg
               class="btn-whatsapp-icon"
@@ -240,7 +237,7 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
             </svg>
             <span class="btn-whatsapp-text">WhatsApp</span>
           </a>
-          <a href="#contacto" class="btn-quote">Cotizar Gratis</a>
+          <a href="#contacto" class="btn-quote" data-track-event="cta_click" data-track-location="header_quote">Cotizar Gratis</a>
         </nav>
       </div>
     </header>

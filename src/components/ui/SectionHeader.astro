@@ -1,0 +1,54 @@
+---
+import Badge from './Badge.astro';
+
+interface Props {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  align?: 'left' | 'center';
+  class?: string;
+}
+
+const { eyebrow, title, subtitle, align = 'left', class: className = '' } = Astro.props;
+---
+
+<header class:list={['ebm-section-header', `ebm-section-header--${align}`, className]}>
+  {eyebrow && (
+    <div class="ebm-section-header__eyebrow">
+      <Badge variant="amber" size="sm">{eyebrow}</Badge>
+    </div>
+  )}
+  <h2 class="ebm-section-header__title">{title}</h2>
+  {subtitle && <p class="ebm-section-header__subtitle">{subtitle}</p>}
+</header>
+
+<style>
+  .ebm-section-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .ebm-section-header--center {
+    text-align: center;
+    align-items: center;
+  }
+
+  .ebm-section-header__title {
+    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-size: var(--font-size-h2, clamp(1.5rem, 3vw + 0.75rem, 2.25rem));
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-dark, #f1f5f9);
+    margin: 0;
+  }
+
+  .ebm-section-header__subtitle {
+    font-size: var(--font-size-body, 1rem);
+    color: var(--text-muted, #94a3b8);
+    max-width: 62ch;
+    line-height: 1.55;
+    margin: 0;
+  }
+</style>

@@ -1,6 +1,7 @@
 ---
+import { GA_MEASUREMENT_ID } from '../config/site';
 ---
-<div id="cookie-banner" class="cookie-banner hidden" role="dialog" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
+<div id="cookie-banner" class="cookie-banner hidden" data-ga-id={GA_MEASUREMENT_ID} role="dialog" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
   <div class="cookie-content">
     <div class="cookie-text-wrapper">
       <h3 id="cookie-title" class="cookie-title">Uso de cookies</h3>
@@ -153,18 +154,14 @@
 </style>
 
 <script>
-  declare global {
-    interface Window {
-      dataLayer: any[];
-      ga4Loaded?: boolean;
-    }
-  }
+  import { initAnalyticsDelegation, trackEvent } from '../utils/analytics';
 
   document.addEventListener('astro:page-load', () => {
-    const STORAGE_KEY = 'cookie-consent';
-    const GA_MEASUREMENT_ID = 'G-NT2539TFKL';
+    initAnalyticsDelegation();
 
+    const STORAGE_KEY = 'cookie-consent';
     const banner = document.getElementById('cookie-banner');
+    const GA_MEASUREMENT_ID = banner?.dataset.gaId || 'G-NT2539TFKL';
     const btnAccept = document.getElementById('btn-accept');
     const btnReject = document.getElementById('btn-reject');
 
@@ -192,13 +189,22 @@
       function gtag(...args: any[]) { window.dataLayer.push(args); }
       gtag('js', new Date());
       gtag('config', GA_MEASUREMENT_ID);
+      window.__ebmInitialPageViewSent = true;
     }
 
     const consent = localStorage.getItem(STORAGE_KEY);
 
     if (consent === 'accepted') {
       updateGTMConsent('granted');
+      const alreadyLoaded = Boolean(window.ga4Loaded);
       injectGA4();
+      // Emit SPA page_view on subsequent ClientRouter navigations
+      if (alreadyLoaded) {
+        trackEvent('page_view', {
+          page_title: document.title,
+          page_location: window.location.href,
+        });
+      }
     } else if (consent === 'rejected') {
       updateGTMConsent('denied');
     } else {

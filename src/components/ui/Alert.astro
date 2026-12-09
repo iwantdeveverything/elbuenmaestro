@@ -1,0 +1,48 @@
+---
+interface Props {
+  variant?: 'info' | 'success' | 'warning' | 'error';
+  role?: 'alert' | 'status';
+  class?: string;
+  id?: string;
+}
+
+const { variant = 'info', role = 'status', class: className = '', id } = Astro.props;
+---
+
+<div id={id} role={role} class:list={['ebm-alert', `ebm-alert--${variant}`, className]}>
+  <slot />
+</div>
+
+<style>
+  .ebm-alert {
+    padding: 0.9rem 1.15rem;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid transparent;
+    font-size: 0.925rem;
+    line-height: 1.5;
+  }
+
+  .ebm-alert--info {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.3);
+    color: #bae6fd;
+  }
+
+  .ebm-alert--success {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #a7f3d0;
+  }
+
+  .ebm-alert--warning {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+  }
+
+  .ebm-alert--error {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fecaca;
+  }
+</style>

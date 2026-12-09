@@ -1,0 +1,53 @@
+/* El Buen Maestro — Shared Design System Tokens */
+:root {
+  /* Palette */
+  --bg-dark: #0b0d10;
+  --bg-dark-card: #13171e;
+  --bg-light: #f8fafc;
+  --text-dark: #f1f5f9;
+  --text-muted: #94a3b8;
+  --primary: #f59e0b;
+  --primary-hover: #d97706;
+  --accent: #ea580c;
+  --border-color: #1e293b;
+  --whatsapp: #25d366;
+  --whatsapp-hover: #128c7e;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #38bdf8;
+  --gradient-hero: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+
+  /* Typography */
+  --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --max-width: 1200px;
+
+  --font-size-h1: clamp(2.25rem, 5vw + 1rem, 3.5rem);
+  --font-size-h2: clamp(1.5rem, 3vw + 0.75rem, 2.25rem);
+  --font-size-h3: clamp(1.2rem, 2vw + 0.5rem, 1.5rem);
+  --font-size-body: clamp(0.95rem, 1vw + 0.75rem, 1.125rem);
+
+  /* Radii & Spacing */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 200ms;
+  --duration-normal: 350ms;
+
+  /* Glassmorphism */
+  --glass-bg-header: rgba(11, 13, 16, 0.8);
+  --glass-bg-card: rgba(19, 23, 30, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(16px);
+
+  /* Focus & Validation Rings */
+  --focus-ring-glow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+  --valid-ring-glow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  --invalid-ring-glow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+}

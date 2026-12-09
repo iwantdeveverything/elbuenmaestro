@@ -48,6 +48,6 @@ const {
   neighborhoodContext={neighborhoodContext}
 >
   <Content />
-  {type !== 'legal' && <LeadForm slot="lead-form" locationName={locationName} />}
+  {type !== 'legal' && <LeadForm slot="lead-form" locationName={locationName} service={service} />}
   {type !== 'legal' && <SiloLinks slot="silo-links" page={page} />}
 </Layout>
