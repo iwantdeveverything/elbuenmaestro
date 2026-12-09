@@ -1,74 +1,108 @@
 ---
-// PlatformShowcase.astro — Explains El Buen Maestro's mediator & digital tracking platform
-// for both Clients (tracking + transparency) and Maestros Albañiles (daily leads + direct quoting).
+import Icon from './ui/Icon.astro';
 ---
 
 <section class="platform-showcase" aria-labelledby="como-funciona-heading">
-  <!-- Part 1: For Clients -->
-  <div class="ps-block ps-clients">
+  <!-- Part 1: Client Experience -->
+  <div class="ps-block tactile-raised">
     <div class="ps-header">
-      <span class="ps-badge">📲 Plataforma Digital de Seguimiento</span>
-      <h2 id="como-funciona-heading">¿Cómo funciona El Buen Maestro para ti?</h2>
+      <div class="ps-eyebrow tactile-recessed">
+        <span class="led-dot led-dot--blue" aria-hidden="true"></span>
+        <span>Pasaporte Digital de Obra</span>
+      </div>
+      <h2 id="como-funciona-heading">Transparencia total desde la visita hasta la entrega</h2>
       <p class="ps-subtitle">
-        Conectamos tu proyecto con maestros albañiles locales en Cancún y te damos transparencia total desde la primera visita hasta la entrega final.
+        Cada solicitud genera un folio único. Sabes qué maestro va a visitarte, revisas su cotización desglosada y apruebas con firma digital antes de comprar un solo bulto.
       </p>
     </div>
 
     <div class="ps-steps-grid">
-      <div class="ps-step-card">
-        <span class="ps-step-num">1</span>
-        <h3>Recibimos tu solicitud</h3>
-        <p>Nos cuentas qué necesitas por WhatsApp o formulario y generamos tu <strong>folio digital de seguimiento</strong>.</p>
-      </div>
-      <div class="ps-step-card">
-        <span class="ps-step-num">2</span>
-        <h3>Visita técnica en sitio</h3>
-        <p>Coordinamos a un maestro albañil en tu zona de Cancún para levantar medidas y evaluar tu proyecto.</p>
-      </div>
-      <div class="ps-step-card">
-        <span class="ps-step-num">3</span>
-        <h3>Presupuesto y firma digital</h3>
-        <p>El maestro cotiza mano de obra y materiales; tú revisas y apruebas el presupuesto final con <strong>firma digital</strong>.</p>
-      </div>
-      <div class="ps-step-card">
-        <span class="ps-step-num">4</span>
-        <h3>Avances en vivo con fotos</h3>
-        <p>Consulta desde tu celular el porcentaje de avance, evidencias fotográficas y lista de materiales con tu folio.</p>
-      </div>
+      <article class="ps-step-card tactile-recessed">
+        <div class="ps-step-top">
+          <span class="ps-step-num font-mono">01</span>
+          <Icon name="clipboard" size={18} />
+        </div>
+        <h3>Folio inmediato</h3>
+        <p>Registras tu proyecto y obtienes tu clave única para seguir cada movimiento en línea.</p>
+      </article>
+
+      <article class="ps-step-card tactile-recessed">
+        <div class="ps-step-top">
+          <span class="ps-step-num font-mono">02</span>
+          <Icon name="camera" size={18} />
+        </div>
+        <h3>Levantamiento en sitio</h3>
+        <p>Un maestro especialista de Cancún toma medidas, evidencia fotográfica y evalúa humedad o salitre.</p>
+      </article>
+
+      <article class="ps-step-card tactile-recessed">
+        <div class="ps-step-top">
+          <span class="ps-step-num font-mono">03</span>
+          <Icon name="shield" size={18} />
+        </div>
+        <h3>Presupuesto y firma</h3>
+        <p>Revisas mano de obra y materiales estimados; al aprobar, el acuerdo queda sellado con SHA-256.</p>
+      </article>
+
+      <article class="ps-step-card tactile-recessed">
+        <div class="ps-step-top">
+          <span class="ps-step-num font-mono">04</span>
+          <Icon name="hammer" size={18} />
+        </div>
+        <h3>Avances con fotos</h3>
+        <p>Monitoreas el porcentaje real de avance y la lista de materiales desde tu celular.</p>
+      </article>
     </div>
 
-    <div class="ps-client-cta">
+    <div class="ps-client-cta tactile-recessed">
       <div>
-        <strong>¿Ya tienes un folio de obra?</strong>
-        <span>Consulta el estado, presupuesto y avances fotográficos en tiempo real.</span>
+        <strong>¿Ya cuentas con tu código de obra?</strong>
+        <span>Consulta el estado, firma tu presupuesto o revisa las fotos del día.</span>
       </div>
-      <a href="/ticket" class="ps-btn ps-btn-secondary">
-        🔍 Consultar mi Seguimiento
+      <a href="/ticket" class="tactile-btn tactile-btn-secondary">
+        <Icon name="search" size={16} />
+        <span>Consultar mi Folio</span>
       </a>
     </div>
   </div>
 
-  <!-- Part 2: For Maestros Albañiles -->
-  <div class="ps-block ps-maestros" aria-labelledby="para-maestros-heading">
-    <div class="ps-maestros-inner">
+  <!-- Part 2: Maestro Network -->
+  <div class="ps-block ps-maestros tactile-raised" aria-labelledby="para-maestros-heading">
+    <div class="ps-maestros-grid">
       <div class="ps-maestros-copy">
-        <span class="ps-badge ps-badge-amber">👷‍♂️ Red de Maestros Albañiles en Cancún</span>
-        <h2 id="para-maestros-heading">¿Eres Maestro Albañil? Recibe clientes reales todos los días</h2>
+        <div class="ps-eyebrow tactile-recessed">
+          <span class="led-dot led-dot--amber" aria-hidden="true"></span>
+          <span>Red de Maestros Albañiles · Cancún</span>
+        </div>
+        <h2 id="para-maestros-heading">¿Eres Maestro Albañil? Recibe obras reales sin pagar publicidad</h2>
         <p>
-          Nosotros ponemos el posicionamiento web y la plataforma para captar solicitudes diarias en Cancún. Tú haces la visita técnica, armas tu propio presupuesto de mano de obra y materiales directo con el cliente y lideras la ejecución con tu cuadrilla.
+          Nosotros captamos clientes todos los días en Cancún. Tú realizas la visita técnica, cotizas tu mano de obra y materiales directo con el cliente y diriges a tu cuadrilla desde un portal móvil con PIN de 4 dígitos.
         </p>
-        <ul class="ps-maestros-perks">
-          <li>✓ Solicitudes reales todos los días sin gastar en publicidad</li>
-          <li>✓ Tú cotizas mano de obra y materiales directamente</li>
-          <li>✓ Portal móvil simple con PIN de 4 dígitos para subir presupuestos y avances</li>
+
+        <ul class="ps-perks">
+          <li>
+            <Icon name="check" size={16} />
+            <span>Registro 100% gratuito en la cartera de maestros</span>
+          </li>
+          <li>
+            <Icon name="check" size={16} />
+            <span>Cotización directa de mano de obra y tiempos de ejecución</span>
+          </li>
+          <li>
+            <Icon name="check" size={16} />
+            <span>Acuerdos firmados que protegen tu trabajo y evitan malentendidos</span>
+          </li>
         </ul>
       </div>
+
       <div class="ps-maestros-actions">
-        <a href="/obra" class="ps-btn ps-btn-primary">
-          🧱 Ver Obras Abiertas
+        <a href="/obra" class="tactile-btn tactile-btn-primary">
+          <Icon name="brick" size={18} />
+          <span>Ver Obras Abiertas</span>
         </a>
-        <a href="/maestro" class="ps-btn ps-btn-outline">
-          🔑 Portal Maestro (PIN)
+        <a href="/maestro" class="tactile-btn tactile-btn-secondary">
+          <Icon name="lock" size={17} />
+          <span>Entrar al Portal Maestro (PIN)</span>
         </a>
       </div>
     </div>
@@ -77,100 +111,92 @@
 
 <style>
   .platform-showcase {
-    margin: 3rem 0;
+    margin: 2.25rem 0 0;
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 1.75rem;
   }
 
   .ps-block {
-    background: var(--bg-dark-card, #14181f);
-    border: 1px solid var(--border-color, #242c38);
-    border-radius: 16px;
-    padding: 2rem 1.5rem;
+    padding: 1.75rem 1.5rem;
   }
 
   .ps-header {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.45rem;
   }
 
-  .ps-badge {
-    display: inline-block;
-    font-size: 0.78rem;
-    font-weight: 700;
+  .ps-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-heading);
+    font-size: 0.76rem;
+    font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
+    color: var(--accent-text);
     margin-bottom: 0.75rem;
-  }
-
-  .ps-badge-amber {
-    color: var(--primary, #f59e0b);
-    background: rgba(245, 158, 11, 0.14);
-    border-color: rgba(245, 158, 11, 0.4);
   }
 
   .ps-block h2 {
     font-family: var(--font-heading);
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    font-size: clamp(1.3rem, 2.3vw, 1.7rem);
     font-weight: 800;
-    color: var(--text-dark, #f3f4f6);
+    color: var(--text-primary);
     margin: 0 0 0.5rem;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
   .ps-subtitle {
-    color: var(--text-muted, #9ca3af);
+    color: var(--text-secondary);
     font-size: 0.96rem;
-    margin: 0;
-    line-height: 1.55;
+    line-height: 1.58;
+    max-width: 64ch;
   }
 
   .ps-steps-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 0.9rem;
+    margin-bottom: 1.35rem;
   }
 
   .ps-step-card {
-    background: rgba(11, 13, 16, 0.55);
-    border: 1px solid var(--border-color, #242c38);
-    border-radius: 12px;
-    padding: 1.15rem;
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .ps-step-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--accent-text);
+    margin-bottom: 0.25rem;
   }
 
   .ps-step-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--primary, #f59e0b);
-    color: #0b0d10;
+    font-size: 0.82rem;
     font-weight: 800;
-    font-size: 0.88rem;
-    margin-bottom: 0.65rem;
+    color: var(--accent-text);
   }
 
   .ps-step-card h3 {
     font-family: var(--font-heading);
     font-size: 1rem;
-    font-weight: 700;
-    color: var(--text-dark, #f3f4f6);
-    margin: 0 0 0.35rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
   }
 
   .ps-step-card p {
     font-size: 0.87rem;
-    color: var(--text-muted, #9ca3af);
-    margin: 0;
+    color: var(--text-muted);
     line-height: 1.5;
+    margin: 0;
   }
 
   .ps-client-cta {
@@ -179,104 +205,63 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 1rem;
-    background: rgba(245, 158, 11, 0.07);
-    border: 1px solid rgba(245, 158, 11, 0.25);
-    border-radius: 12px;
-    padding: 1rem 1.25rem;
+    padding: 1rem 1.2rem;
   }
 
   .ps-client-cta strong {
     display: block;
-    color: var(--text-dark, #f3f4f6);
+    color: var(--text-primary);
+    font-family: var(--font-heading);
     font-size: 0.96rem;
   }
 
   .ps-client-cta span {
-    font-size: 0.85rem;
-    color: var(--text-muted, #9ca3af);
+    font-size: 0.86rem;
+    color: var(--text-muted);
   }
 
   .ps-maestros {
-    border-color: rgba(245, 158, 11, 0.45);
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, var(--bg-dark-card, #14181f) 65%);
+    border-color: var(--accent-soft-border);
   }
 
-  .ps-maestros-inner {
+  .ps-maestros-grid {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.35rem;
   }
 
   .ps-maestros-copy p {
-    color: var(--text-muted, #9ca3af);
+    color: var(--text-secondary);
     font-size: 0.95rem;
     line-height: 1.6;
-    margin: 0.5rem 0 1rem;
+    margin: 0.45rem 0 1rem;
+    max-width: 64ch;
   }
 
-  .ps-maestros-perks {
+  .ps-perks {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    gap: 0.45rem;
+    gap: 0.55rem;
+  }
+
+  .ps-perks li {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     font-size: 0.9rem;
-    color: var(--text-dark, #f3f4f6);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .ps-perks li svg {
+    color: var(--status-success-fg);
   }
 
   .ps-maestros-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.85rem;
-  }
-
-  .ps-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: 10px;
-    font-family: var(--font-heading);
-    font-weight: 700;
-    font-size: 0.92rem;
-    text-decoration: none;
-    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-    white-space: nowrap;
-  }
-
-  .ps-btn:hover {
-    transform: translateY(-1px);
-  }
-
-  .ps-btn-primary {
-    background: var(--primary, #f59e0b);
-    color: #0b0d10;
-  }
-
-  .ps-btn-primary:hover {
-    background: #fbbf24;
-  }
-
-  .ps-btn-secondary {
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
-  }
-
-  .ps-btn-secondary:hover {
-    border-color: var(--primary, #f59e0b);
-    color: var(--primary, #f59e0b);
-  }
-
-  .ps-btn-outline {
-    background: transparent;
-    color: var(--text-dark, #f3f4f6);
-    border: 1px solid var(--border-color, #242c38);
-  }
-
-  .ps-btn-outline:hover {
-    border-color: var(--primary, #f59e0b);
-    color: var(--primary, #f59e0b);
+    gap: 0.75rem;
   }
 </style>

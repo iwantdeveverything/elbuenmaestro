@@ -1,5 +1,6 @@
 ---
 import { getTurnstileSiteKey } from '../modules/security/turnstile';
+import Icon from './ui/Icon.astro';
 
 interface Props {
   locationName?: string;
@@ -10,55 +11,72 @@ const { locationName, service = 'Albañilería General' } = Astro.props;
 const turnstileSiteKey = getTurnstileSiteKey();
 
 const locations = [
-  "Zona Hotelera",
-  "Bonfil",
-  "Centro",
-  "Prado Norte",
-  "Polígono Sur",
-  "Huayacán",
-  "Isla Mujeres Continental",
-  "La Joya/Villas del Mar",
-  "SM 50-51 Nichupté",
-  "Tierra Nueva/Paraíso Maya",
-  "Puerto Cancún"
+  'Zona Hotelera',
+  'Bonfil',
+  'Centro',
+  'Prado Norte',
+  'Polígono Sur',
+  'Huayacán',
+  'Isla Mujeres Continental',
+  'La Joya/Villas del Mar',
+  'SM 50-51 Nichupté',
+  'Tierra Nueva/Paraíso Maya',
+  'Puerto Cancún',
+  'Residencial Cumbres',
 ];
 ---
 
 <form id="lead-form" class="lead-form" data-service={service} novalidate>
-  <div id="form-error-summary" class="error-summary" role="alert" aria-live="polite" style="display: none;"></div>
-  
+  <div id="form-error-summary" class="error-summary" role="alert" aria-live="polite" hidden></div>
+
   <div class="input-group">
-    <label for="lead-name">Nombre Completo <span class="required" aria-hidden="true">*</span></label>
-    <input 
-      type="text" 
-      id="lead-name" 
-      name="name" 
-      placeholder="Ej. Juan Pérez" 
-      required 
+    <label for="lead-name">
+      Nombre completo <span class="required" aria-hidden="true">*</span>
+    </label>
+    <input
+      type="text"
+      id="lead-name"
+      name="name"
+      placeholder="Ej. Laura Gómez"
+      required
       autocomplete="name"
       aria-required="true"
+      aria-describedby="error-lead-name"
     />
     <span class="error-message" id="error-lead-name" aria-live="polite"></span>
   </div>
 
   <div class="input-group">
-    <label for="lead-phone">Teléfono de Contacto <span class="required" aria-hidden="true">*</span></label>
-    <input 
-      type="tel" 
-      id="lead-phone" 
-      name="phone" 
-      placeholder="Ej. 998 123 4567" 
-      required 
+    <label for="lead-phone">
+      Teléfono WhatsApp <span class="required" aria-hidden="true">*</span>
+    </label>
+    <input
+      type="tel"
+      id="lead-phone"
+      name="phone"
+      inputmode="tel"
+      placeholder="Ej. 998 123 4567"
+      required
       autocomplete="tel"
       aria-required="true"
+      aria-describedby="hint-lead-phone error-lead-phone"
     />
+    <span class="field-hint" id="hint-lead-phone">Solo se usa para coordinar tu cita y verificar tu folio.</span>
     <span class="error-message" id="error-lead-phone" aria-live="polite"></span>
   </div>
 
   <div class="input-group">
-    <label for="lead-location">Ubicación del Proyecto <span class="required" aria-hidden="true">*</span></label>
-    <select id="lead-location" name="location" required aria-required="true">
-      <option value="" disabled selected>Seleccione una ubicación</option>
+    <label for="lead-location">
+      Zona en Cancún <span class="required" aria-hidden="true">*</span>
+    </label>
+    <select
+      id="lead-location"
+      name="location"
+      required
+      aria-required="true"
+      aria-describedby="error-lead-location"
+    >
+      <option value="" disabled selected={!locationName}>Selecciona tu zona</option>
       {locations.map((loc) => (
         <option value={loc} selected={locationName === loc}>{loc}</option>
       ))}
@@ -67,35 +85,67 @@ const locations = [
   </div>
 
   <div class="input-group">
-    <label for="lead-description">Descripción del Proyecto <span class="required" aria-hidden="true">*</span></label>
-    <textarea 
-      id="lead-description" 
-      name="description" 
-      rows="4" 
-      placeholder="Describa el trabajo de albañilería que necesita (ej. barda de 10 metros, acabados finos, etc.)..." 
+    <label for="lead-description">
+      ¿Qué trabajo necesitas? <span class="required" aria-hidden="true">*</span>
+    </label>
+    <textarea
+      id="lead-description"
+      name="description"
+      rows="4"
+      placeholder="Ej. Barda perimetral de 12 metros con acabados y sellador anti-salitre..."
       required
       aria-required="true"
+      aria-describedby="error-lead-description"
     ></textarea>
     <span class="error-message" id="error-lead-description" aria-live="polite"></span>
   </div>
 
   {turnstileSiteKey && (
-    <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+    <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="auto"></div>
   )}
 
-  <button type="submit" class="btn-submit" id="btn-submit-lead">
-    <span class="btn-text">Enviar Solicitud</span>
-    <span class="spinner" aria-hidden="true" style="display: none;"></span>
+  <button type="submit" class="tactile-btn tactile-btn-primary btn-submit-lead" id="btn-submit-lead">
+    <span class="btn-text">Generar Folio y Pedir Visita</span>
+    <span class="spinner" aria-hidden="true" hidden></span>
   </button>
 </form>
 
-<div id="form-success-message" class="success-message" role="alert" aria-live="polite" style="display: none;">
-  <div class="success-icon">✨</div>
-  <h4>¡Ticket Generado: <span id="lead-ticket-code"></span>!</h4>
-  <p>Tu solicitud quedó registrada en nuestra plataforma. Puedes seguir el avance en tiempo real o enviarnos tu código por WhatsApp.</p>
-  <div style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 1rem;">
-    <a id="lead-ticket-link" href="/ticket" class="btn-submit" style="text-decoration: none;">Seguir mi Obra en Línea</a>
-    <a id="lead-whatsapp-link" href="https://wa.me/529984934110" target="_blank" rel="noopener noreferrer" class="btn-submit" style="background: #25d366; color: #0b0d10; text-decoration: none;" data-track-event="whatsapp_click" data-track-location="lead_form_success">Continuar por WhatsApp</a>
+<div id="form-success-message" class="success-receipt tactile-raised" role="status" aria-live="polite" hidden>
+  <div class="receipt-top">
+    <span class="receipt-check tactile-recessed" aria-hidden="true">
+      <Icon name="check" size={20} />
+    </span>
+    <div>
+      <span class="receipt-kicker">Folio Generado</span>
+      <h4 id="lead-ticket-code" class="receipt-code font-mono">EBM-2026</h4>
+    </div>
+    <button type="button" id="btn-copy-folio" class="tactile-btn tactile-btn-secondary receipt-copy-btn">
+      <Icon name="copy" size={14} />
+      <span>Copiar</span>
+    </button>
+  </div>
+
+  <p class="receipt-body">
+    Tu solicitud ya está en plataforma. Entra a tu enlace privado para ver al maestro asignado o envíanos tu folio por WhatsApp.
+  </p>
+
+  <div class="receipt-actions">
+    <a id="lead-ticket-link" href="/ticket" class="tactile-btn tactile-btn-primary">
+      <Icon name="file-check" size={17} />
+      <span>Seguir mi Obra en Línea</span>
+    </a>
+    <a
+      id="lead-whatsapp-link"
+      href="https://wa.me/529984934110"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="tactile-btn tactile-btn-whatsapp"
+      data-track-event="whatsapp_click"
+      data-track-location="lead_form_success"
+    >
+      <Icon name="whatsapp" size={17} />
+      <span>Continuar por WhatsApp</span>
+    </a>
   </div>
 </div>
 
@@ -110,6 +160,7 @@ const locations = [
     const form = document.getElementById('lead-form') as HTMLFormElement | null;
     const submitBtn = document.getElementById('btn-submit-lead') as HTMLButtonElement | null;
     const errorSummary = document.getElementById('form-error-summary');
+    const copyFolioBtn = document.getElementById('btn-copy-folio') as HTMLButtonElement | null;
 
     if (!form || !submitBtn) return;
 
@@ -119,14 +170,13 @@ const locations = [
     const handleSubmit = async (e: Event) => {
       e.preventDefault();
 
-      // Reset previous error states
       if (errorSummary) {
-        errorSummary.style.display = 'none';
+        errorSummary.hidden = true;
         errorSummary.textContent = '';
       }
-      
+
       const inputs = form.querySelectorAll('input, textarea, select');
-      inputs.forEach(input => {
+      inputs.forEach((input) => {
         input.classList.remove('invalid');
         const errSpan = document.getElementById(`error-${input.id}`);
         if (errSpan) {
@@ -135,38 +185,37 @@ const locations = [
         }
       });
 
-      // Front-end Validation
       let isValid = true;
       const formData = new FormData(form);
 
-      const name = formData.get('name') as string;
-      const phone = formData.get('phone') as string;
-      const location = formData.get('location') as string;
-      const description = formData.get('description') as string;
-      const turnstileToken = (formData.get('cf-turnstile-response') as string) || '';
+      const name = String(formData.get('name') || '');
+      const phone = String(formData.get('phone') || '');
+      const location = String(formData.get('location') || '');
+      const description = String(formData.get('description') || '');
+      const turnstileToken = String(formData.get('cf-turnstile-response') || '');
       const service = form.dataset.service || 'Albañilería General';
 
-      if (!name || name.trim().length < 2) {
-        showError('lead-name', 'Por favor, introduce tu nombre completo.');
+      if (name.trim().length < 2) {
+        showError('lead-name', 'Introduce tu nombre completo.');
         isValid = false;
       }
-      if (!phone || phone.replace(/\D/g, '').length < 7) {
-        showError('lead-phone', 'Por favor, introduce un teléfono válido (mínimo 7 dígitos).');
+      if (phone.replace(/\D/g, '').length < 7) {
+        showError('lead-phone', 'Introduce un teléfono válido de al menos 7 dígitos.');
         isValid = false;
       }
       if (!location) {
-        showError('lead-location', 'Por favor, selecciona la ubicación de tu proyecto.');
+        showError('lead-location', 'Selecciona la ubicación de tu proyecto.');
         isValid = false;
       }
-      if (!description || description.trim().length < 10) {
-        showError('lead-description', 'Por favor, describe tu proyecto (mínimo 10 caracteres).');
+      if (description.trim().length < 10) {
+        showError('lead-description', 'Describe brevemente tu proyecto (mínimo 10 caracteres).');
         isValid = false;
       }
 
       if (!isValid) {
         if (errorSummary) {
-          errorSummary.textContent = 'Por favor, corrige los errores en el formulario antes de enviar.';
-          errorSummary.style.display = 'block';
+          errorSummary.textContent = 'Revisa los campos marcados antes de enviar.';
+          errorSummary.hidden = false;
         }
         return;
       }
@@ -214,12 +263,13 @@ const locations = [
         if (ticketLink && data.trackingUrl) ticketLink.href = data.trackingUrl;
         if (waLink && data.whatsappUrl) waLink.href = data.whatsappUrl;
 
-        form.style.display = 'none';
-        if (successBox) successBox.style.display = 'block';
+        form.hidden = true;
+        if (successBox) successBox.hidden = false;
+        (window as any).__ebmToast?.(`Folio ${data.codigo} creado con éxito`, 'success');
       } catch (err: any) {
         if (errorSummary) {
-          errorSummary.textContent = err.message || 'No pudimos procesar tu solicitud. Inténtalo más tarde.';
-          errorSummary.style.display = 'block';
+          errorSummary.textContent = err.message || 'No pudimos procesar tu solicitud. Intenta nuevamente.';
+          errorSummary.hidden = false;
         }
         setLoading(false);
       }
@@ -238,24 +288,34 @@ const locations = [
     function setLoading(isLoading: boolean) {
       if (!submitBtn) return;
       submitBtn.disabled = isLoading;
-      if (isLoading) {
-        if (btnText) btnText.textContent = 'Enviando...';
-        if (spinner) spinner.style.display = 'inline-block';
-        form?.querySelectorAll('input, textarea, select').forEach(input => {
-          (input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).disabled = true;
-        });
-      } else {
-        if (btnText) btnText.textContent = 'Enviar Solicitud';
-        if (spinner) spinner.style.display = 'none';
-        form?.querySelectorAll('input, textarea, select').forEach(input => {
-          (input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).disabled = false;
-        });
-      }
+      if (btnText) btnText.textContent = isLoading ? 'Generando folio...' : 'Generar Folio y Pedir Visita';
+      if (spinner) spinner.hidden = !isLoading;
+      form?.querySelectorAll('input, textarea, select').forEach((input) => {
+        (input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).disabled = isLoading;
+      });
     }
 
-    form.removeEventListener('submit', (form as any)._handleSubmit);
+    const prevSubmit = (form as any)._handleSubmit;
+    if (prevSubmit) form.removeEventListener('submit', prevSubmit);
     (form as any)._handleSubmit = handleSubmit;
     form.addEventListener('submit', handleSubmit);
+
+    if (copyFolioBtn) {
+      const prevCopy = (copyFolioBtn as any)._copyHandler;
+      if (prevCopy) copyFolioBtn.removeEventListener('click', prevCopy);
+      const handleCopy = async () => {
+        const code = document.getElementById('lead-ticket-code')?.textContent?.trim() || '';
+        if (!code) return;
+        try {
+          await navigator.clipboard.writeText(code);
+          (window as any).__ebmToast?.(`Folio ${code} copiado`, 'success');
+        } catch {
+          (window as any).__ebmToast?.(`Tu folio es ${code}`, 'info');
+        }
+      };
+      (copyFolioBtn as any)._copyHandler = handleCopy;
+      copyFolioBtn.addEventListener('click', handleCopy);
+    }
   });
 </script>
 
@@ -263,68 +323,59 @@ const locations = [
   .lead-form {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1.05rem;
   }
 
   .input-group {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.42rem;
   }
 
   .input-group label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    display: inline-block;
+    font-family: var(--font-heading);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.02em;
   }
 
   .required {
-    color: var(--accent);
-    margin-left: 2px;
+    color: var(--accent-text);
   }
 
   .input-group input,
   .input-group textarea,
   .input-group select {
-    background-color: #161b26;
-    border: 1px solid var(--border-color);
-    color: var(--text-dark);
-    padding: 0.75rem;
-    border-radius: 8px;
+    background: var(--surface-recessed);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-recessed);
+    color: var(--text-primary);
+    padding: 0.72rem 0.9rem;
+    border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 1rem; /* Prevent iOS Zoom */
+    font-size: 1rem;
     width: 100%;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    min-height: 48px;
-    box-sizing: border-box;
+    min-height: 46px;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
 
   .input-group select {
-    appearance: none;
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.75rem center;
-    background-size: 1.25rem;
-    padding-right: 2.5rem;
   }
 
   .input-group input:focus,
   .input-group textarea:focus,
   .input-group select:focus {
     outline: none;
-    border-color: var(--primary);
-    box-shadow: var(--focus-ring-glow, 0 0 0 3px rgba(245, 158, 11, 0.35));
+    border-color: var(--accent);
+    box-shadow: var(--shadow-recessed), var(--focus-ring-glow);
   }
 
   .input-group input:user-valid,
   .input-group textarea:user-valid,
   .input-group select:user-valid {
-    border-color: #10b981;
-    box-shadow: var(--valid-ring-glow, 0 0 0 3px rgba(16, 185, 129, 0.2));
+    border-color: var(--status-success-fg);
   }
 
   .input-group input:user-invalid,
@@ -333,14 +384,19 @@ const locations = [
   .input-group input.invalid,
   .input-group textarea.invalid,
   .input-group select.invalid {
-    border-color: #ef4444;
-    box-shadow: var(--invalid-ring-glow, 0 0 0 3px rgba(239, 68, 68, 0.25));
+    border-color: var(--status-danger-fg);
+    box-shadow: var(--shadow-recessed), var(--invalid-ring-glow);
+  }
+
+  .field-hint {
+    font-size: 0.76rem;
+    color: var(--text-muted);
   }
 
   .error-message {
-    color: #f87171;
+    color: var(--status-danger-fg);
     font-size: 0.8rem;
-    margin-top: 0.25rem;
+    font-weight: 600;
     display: none;
   }
 
@@ -349,142 +405,91 @@ const locations = [
   }
 
   .error-summary {
-    background-color: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    color: #f87171;
-    padding: 0.75rem 1rem;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    line-height: 1.4;
+    background: var(--status-danger-bg);
+    border: 1px solid var(--status-danger-border);
+    color: var(--status-danger-fg);
+    padding: 0.75rem 0.95rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+    font-weight: 600;
   }
 
-  /* Honeypot field - absolute hide */
-  .honeypot-field {
-    position: absolute;
-    left: -9999px;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .btn-submit {
-    position: relative;
-    overflow: hidden;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    background-color: var(--primary);
-    color: #0b0d10;
-    border: none;
-    padding: 0.85rem;
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 1rem;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                box-shadow var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+  .btn-submit-lead {
     width: 100%;
-    min-height: 48px;
-  }
-
-  /* Hover shimmer effect */
-  .btn-submit::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 50%;
-    height: 100%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.3),
-      transparent
-    );
-    transform: skewX(-20deg);
-    transition: left var(--duration-normal, 350ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
-    pointer-events: none;
-  }
-
-  .btn-submit:hover:not(:disabled)::after {
-    left: 150%;
-  }
-
-  .btn-submit:hover:not(:disabled) {
-    background-color: var(--primary-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
-  }
-
-  .btn-submit:active:not(:disabled) {
-    transform: translateY(0) scale(0.99);
-  }
-
-  .btn-submit:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
+    margin-top: 0.25rem;
   }
 
   .spinner {
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 2px solid rgba(11, 13, 16, 0.3);
-    border-top-color: #0b0d10;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
     border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+    animation: spin 0.75s linear infinite;
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-
-  /* Success Screen entrance animation */
-  .success-message {
-    text-align: center;
-    padding: 2.5rem 1.5rem;
-    background-color: rgba(16, 185, 129, 0.05);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    border-radius: 12px;
-    animation: successEntrance 0.4s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
-  }
-
-  .success-icon {
-    font-size: 2.5rem;
-    margin-bottom: 1rem;
-    animation: bounce 1s infinite alternate;
-  }
-
-  .success-message h4 {
-    font-family: var(--font-heading);
-    font-size: 1.35rem;
-    color: #10b981;
-    margin-bottom: 0.75rem;
-  }
-
-  .success-message p {
-    font-size: 0.95rem;
-    color: var(--text-muted);
-    line-height: 1.6;
-  }
-
-  @keyframes successEntrance {
-    from {
-      opacity: 0;
-      transform: translateY(16px) scale(0.98);
-    }
     to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: rotate(360deg);
     }
   }
 
-  @keyframes bounce {
-    from { transform: translateY(0); }
-    to { transform: translateY(-5px); }
+  /* Tactile Folio Receipt */
+  .success-receipt {
+    padding: 1.35rem;
+    border-color: var(--status-success-border);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .receipt-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .receipt-check {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--status-success-fg);
+    flex-shrink: 0;
+  }
+
+  .receipt-kicker {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--status-success-fg);
+  }
+
+  .receipt-code {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+
+  .receipt-copy-btn {
+    min-height: 36px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .receipt-body {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .receipt-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
   }
 </style>
