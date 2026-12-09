@@ -1,14 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeApprovedBudgetTotals,
   computeNextStatusOnAvance,
+  computeProgressFromHitos,
   determineInitialTicketStatus,
   generateTicketCode,
   validateAssignCita,
   validateClienteSignature,
+  validateCreateHito,
   validateSubmitPresupuesto,
+  verifyTicketEventChain,
 } from './ticketStateMachine.ts';
 import { LocalFallbackTicketRepository } from '../infrastructure/localFallbackRepository.ts';
+import { hashPin, verifyPinHash } from '../../security/pinHash.ts';
 import type { TicketObra } from './types.ts';
 
 function buildDummyTicket(overrides: Partial<TicketObra> = {}): TicketObra {
@@ -226,5 +231,173 @@ describe('Ticket State Machine & Domain Rules', () => {
     });
     assert.equal(finished.estado, 'finalizado');
     assert.equal(finished.porcentajeAvance, 100);
+  });
+
+  it('computes progress from weighted approved hitos, enforces RBAC/weight limits, change orders, and verifiable hash-chained audit logs', async () => {
+    const repo = new LocalFallbackTicketRepository();
+    const maestro = await repo.getMaestroByPhone('5219981112233');
+    assert.ok(maestro, 'MX 521 legacy format must match canonical maestro phone');
+
+    const ticket = await repo.createTicket({
+      clienteNombre: 'Lucía Fernández',
+      clienteTelefono: '9987776655',
+      zona: 'Puerto Cancún',
+      servicioSolicitado: 'Construcción de Bardas',
+      requerimientosCliente: 'Construcción de muro perimetral de 12 metros.',
+      maestroId: maestro.id,
+      citaFecha: '2026-12-10 09:00',
+    });
+
+    await repo.submitPresupuesto({
+      ticketId: ticket.id,
+      maestroId: maestro.id,
+      presupuestoDetalle: 'Excavación, desplante, block 15cm y repellado completo.',
+      presupuestoManoObra: 20000,
+      presupuestoMaterialesEstimado: 10000,
+      presupuestoDiasEstimados: 8,
+      evidenciaFotoUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      evidenciaDescripcion: 'Levantamiento con medidas.',
+      firmaMaestroData: 'data:image/png;base64,iVBORw0KGgo=',
+      firmaMaestroNombre: maestro.nombre,
+    });
+
+    await repo.signClientePresupuesto({
+      codigo: ticket.codigo,
+      firmaClienteNombre: 'Lucía Fernández',
+      firmaClienteData: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+
+    await repo.createHito({
+      ticketId: ticket.id,
+      titulo: 'Cimentación y desplante',
+      pesoPorcentaje: 40,
+    });
+    const withH2 = await repo.createHito({
+      ticketId: ticket.id,
+      titulo: 'Muro y acabado final',
+      pesoPorcentaje: 60,
+    });
+
+    assert.throws(() =>
+      validateCreateHito(withH2, { ticketId: ticket.id, titulo: 'Excedente', pesoPorcentaje: 10 })
+    );
+
+    const h1 = withH2.hitos![0];
+    const h2 = withH2.hitos![1];
+
+    // Maestro cannot directly approve own hito
+    await assert.rejects(() =>
+      repo.updateHitoEstado({
+        ticketId: ticket.id,
+        hitoId: h1.id,
+        estado: 'aprobado',
+        actorRol: 'maestro',
+        actorNombre: maestro.nombre,
+      })
+    );
+
+    await repo.updateHitoEstado({
+      ticketId: ticket.id,
+      hitoId: h1.id,
+      estado: 'enviado_revision',
+      actorRol: 'maestro',
+      actorNombre: maestro.nombre,
+    });
+
+    const afterH1Approved = await repo.updateHitoEstado({
+      ticketId: ticket.id,
+      hitoId: h1.id,
+      estado: 'aprobado',
+      actorRol: 'cliente',
+      actorNombre: 'Lucía Fernández',
+    });
+    assert.equal(afterH1Approved.porcentajeAvance, 40);
+    assert.equal(computeProgressFromHitos(afterH1Approved.hitos), 40);
+
+    // Propose & approve Change Order (Orden de Cambio)
+    const withCambio = await repo.proposeCambio({
+      ticketId: ticket.id,
+      titulo: 'Impermeabilización acrílica adicional',
+      descripcion: 'Aplicación de 2 manos de impermeabilizante en corona de barda.',
+      montoManoObra: 2500,
+      montoMateriales: 1800,
+      diasAdicionales: 1,
+      solicitadoPorRol: 'maestro',
+      solicitadoPorNombre: maestro.nombre,
+    });
+    const cambio = withCambio.cambios![0];
+    const approvedCambioTicket = await repo.decideCambio({
+      ticketId: ticket.id,
+      cambioId: cambio.id,
+      decision: 'aprobado',
+      firmaClienteNombre: 'Lucía Fernández',
+      firmaClienteData: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+    assert.ok(approvedCambioTicket.cambios![0].agreementHash);
+    const totals = computeApprovedBudgetTotals(approvedCambioTicket);
+    assert.equal(totals.totalAutorizado, 34300);
+    assert.equal(totals.diasTotales, 9);
+
+    // Approve remaining hito -> auto-finalizes ticket at 100%
+    await repo.updateHitoEstado({
+      ticketId: ticket.id,
+      hitoId: h2.id,
+      estado: 'aprobado',
+      actorRol: 'cliente',
+      actorNombre: 'Lucía Fernández',
+    });
+    const completed = await repo.getTicketById(ticket.id);
+    assert.ok(completed);
+    assert.equal(completed.porcentajeAvance, 100);
+    assert.equal(completed.estado, 'finalizado');
+
+    // Hash-chained audit log integrity verification & tamper detection
+    assert.ok((completed.eventos?.length ?? 0) >= 6);
+    assert.equal(verifyTicketEventChain(completed.eventos!).valid, true);
+    const tampered = structuredClone(completed.eventos!);
+    tampered[2].summary = 'Monto alterado';
+    assert.equal(verifyTicketEventChain(tampered).valid, false);
+  });
+
+  it('enforces webhook idempotency and hashed OTP challenge single-use verification', async () => {
+    const repo = new LocalFallbackTicketRepository();
+    const dedupeKey = `status:wamid.test.${Date.now()}.${Math.random()}:delivered`;
+    const firstClaim = await repo.tryClaimWebhookEvent(dedupeKey, 'status');
+    const secondClaim = await repo.tryClaimWebhookEvent(dedupeKey, 'status');
+    assert.equal(firstClaim, true);
+    assert.equal(secondClaim, false);
+
+    const otpHash = hashPin('482910');
+    await repo.createOtpChallenge({
+      phoneE164: '+529981112233',
+      purpose: 'maestro_login',
+      otpHash,
+      expiresAtIso: new Date(Date.now() + 300_000).toISOString(),
+    });
+
+    const bad = await repo.verifyAndConsumeOtpChallenge({
+      phoneE164: '+529981112233',
+      purpose: 'maestro_login',
+      otpCode: '000000',
+      verifyFn: verifyPinHash,
+    });
+    assert.equal(bad.ok, false);
+
+    const good = await repo.verifyAndConsumeOtpChallenge({
+      phoneE164: '+529981112233',
+      purpose: 'maestro_login',
+      otpCode: '482910',
+      verifyFn: verifyPinHash,
+    });
+    assert.equal(good.ok, true);
+
+    // Replay must fail once consumed
+    const replay = await repo.verifyAndConsumeOtpChallenge({
+      phoneE164: '+529981112233',
+      purpose: 'maestro_login',
+      otpCode: '482910',
+      verifyFn: verifyPinHash,
+    });
+    assert.equal(replay.ok, false);
   });
 });
