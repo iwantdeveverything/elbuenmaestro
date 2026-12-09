@@ -3,23 +3,20 @@ import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta, TICKET_STATUS_STEPS } from '../../modules/tickets/domain/ticketStateMachine.ts';
-import {
-  ADMIN_SESSION_COOKIE,
-  computeClientAccessToken,
-  verifyAdminSessionCookie,
-} from '../../modules/security/session.ts';
+import { computeClientAccessToken } from '../../modules/security/session.ts';
+import { resolveUnifiedActor } from '../../modules/auth/supabaseAuth.ts';
 import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
 
 export const prerender = false;
 
-const isAuthenticated = Boolean(
-  verifyAdminSessionCookie(Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value)
-);
+const actor = await resolveUnifiedActor(Astro.cookies);
+const isAuthenticated = actor.isAdmin;
 const turnstileSiteKey = getTurnstileSiteKey();
 const repo = getTicketRepository();
 
 const maestros = isAuthenticated ? await repo.listMaestros() : [];
 const tickets = isAuthenticated ? await repo.listTickets() : [];
+const recentWaMessages = isAuthenticated ? await repo.listRecentWhatsAppMessages(15) : [];
 
 const totalCerrado = tickets
   .filter((t) => ['presupuesto_firmado', 'en_obra', 'finalizado'].includes(t.estado))
@@ -110,6 +107,10 @@ function getTicketBucket(estado: string): string {
           <Icon name="shield" size={18} />
           <span>Entrar al Panel de Control</span>
         </button>
+
+        <p class="admin-login-sub" style="text-align: center; margin-top: 0.75rem;">
+          ¿Cuenta administrativa con Google o Magic Link? <a href="/login?next=/admin">Ingresar con cuenta unificada →</a>
+        </p>
       </form>
     </div>
   ) : (
@@ -172,6 +173,10 @@ function getTicketBucket(estado: string): string {
           <Icon name="hammer" size={16} />
           <span>Maestros ({maestros.length})</span>
         </button>
+        <button type="button" role="tab" aria-selected="false" class="ws-tab" data-wstab="whatsapp">
+          <Icon name="whatsapp" size={16} />
+          <span>Webhooks WhatsApp ({recentWaMessages.length})</span>
+        </button>
       </div>
 
       <!-- TAB 1: TICKETS BOARD -->
@@ -224,7 +229,7 @@ function getTicketBucket(estado: string): string {
             const whatsappClienteMsg = `Hola ${ticket.clienteNombre}, le saludamos de El Buen Maestro Cancún.\n\nSu solicitud quedó registrada con el folio *${ticket.codigo}*.\n\nDesde este enlace privado puede consultar el maestro asignado, revisar y firmar su presupuesto digitalmente y seguir las fotos de avance en tiempo real:\n${ticketUrl}`;
 
             const whatsappMaestroMsg = ticket.maestro
-              ? `Hola ${ticket.maestro.nombre}, tienes asignado el folio *${ticket.codigo}*:\nZona: ${ticket.zona} (${ticket.direccionReferencia || 'Ver detalle'})\nCliente: ${ticket.clienteNombre}\nCita: ${ticket.citaFecha || 'Por definir'}\nTrabajo: ${ticket.requerimientosCliente}\n\nEntra a tu portal con tu PIN personal:\n${origin}/maestro`
+              ? `Hola ${ticket.maestro.nombre}, tienes asignado el folio *${ticket.codigo}*:\nZona: ${ticket.zona} (${ticket.direccionReferencia || 'Ver detalle'})\nCliente: ${ticket.clienteNombre}\nCita: ${ticket.citaFecha || 'Por definir'}\nTrabajo: ${ticket.requerimientosCliente}\n\nEntra a tu portal con tu código OTP de WhatsApp:\n${origin}/maestro`
               : '';
 
             const searchText = `${ticket.codigo} ${ticket.clienteNombre} ${ticket.zona} ${ticket.servicioSolicitado} ${ticket.maestro?.nombre || ''}`.toLowerCase();
@@ -539,7 +544,7 @@ function getTicketBucket(estado: string): string {
               <div>
                 <h2>Maestros Activos ({maestros.length})</h2>
                 <p class="panel-sub">
-                  Cada maestro entra en <code class="font-mono">/maestro</code> con su PIN de 4 dígitos.
+                  Cada maestro entra en <code class="font-mono">/maestro</code> con OTP directo a su WhatsApp.
                 </p>
               </div>
             </div>
@@ -555,15 +560,15 @@ function getTicketBucket(estado: string): string {
                     <div>
                       <strong class="maestro-item-name">{m.nombre}</strong>
                       <span class="maestro-item-meta">
-                        {m.especialidad} · Tel: {m.telefono}
+                        {m.especialidad} · WhatsApp: {m.phoneE164 || m.telefono}
                       </span>
                       <span class="maestro-item-stats">
-                        PIN cifrado (scrypt) · Asignados: {asignados.length} ({cerrados.length} cerrados)
+                        WhatsApp OTP · Asignados: {asignados.length} ({cerrados.length} cerrados)
                       </span>
                     </div>
                     <a
                       href={`https://wa.me/${cleanPhone(m.telefono)}?text=${encodeURIComponent(
-                        `Hola ${m.nombre}, te comparto el enlace de tu Portal de Maestro para revisar tus citas y subir evidencias con tu PIN personal: ${origin}/maestro`
+                        `Hola ${m.nombre}, te comparto el enlace de tu Portal de Maestro para revisar tus citas y subir evidencias con código OTP por WhatsApp: ${origin}/maestro`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -582,7 +587,7 @@ function getTicketBucket(estado: string): string {
             <div class="p-card-header">
               <div>
                 <h2>Dar de alta Maestro Albañil</h2>
-                <p class="panel-sub">Asigna un PIN único para que opere desde campo.</p>
+                <p class="panel-sub">Registra su WhatsApp para acceso sin contraseñas y subida de fotos directa.</p>
               </div>
             </div>
 
@@ -599,13 +604,46 @@ function getTicketBucket(estado: string): string {
                 <label class="p-label" for="cm-esp">Especialidad *</label>
                 <input id="cm-esp" name="especialidad" class="p-input" placeholder="Ej. Remodelaciones y Acabados" required />
               </div>
-              <div>
-                <label class="p-label" for="cm-pin">PIN de Acceso (4 a 8 dígitos) *</label>
-                <input id="cm-pin" name="pin" class="p-input font-mono" placeholder="Ej. 3090" minlength="4" maxlength="8" required />
-              </div>
               <button type="submit" class="p-btn p-btn-primary">Guardar Maestro Albañil</button>
             </form>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: WHATSAPP CLOUD API TELEMETRY -->
+      <section id="wspanel-whatsapp" class="ws-panel" role="tabpanel" hidden>
+        <div class="p-card">
+          <div class="p-card-header">
+            <div>
+              <h2>Telemetría Meta WhatsApp Cloud API</h2>
+              <p class="panel-sub">
+                Estados en tiempo real (`sent`, `delivered`, `read`, `failed`) recibidos por webhook `X-Hub-Signature-256`.
+              </p>
+            </div>
+          </div>
+
+          {recentWaMessages.length === 0 ? (
+            <p class="panel-sub">Aún no hay mensajes registrados en la telemetría de WhatsApp.</p>
+          ) : (
+            <div class="maestros-list">
+              {recentWaMessages.map((msg) => (
+                <div class="maestro-item tactile-recessed">
+                  <div>
+                    <strong class="font-mono">{msg.recipientDigits}</strong> · {msg.direction} ·{' '}
+                    <span class="p-badge tactile-recessed">{msg.status}</span>
+                    <span class="maestro-item-meta">
+                      Categoría: {msg.pricingCategory || msg.category}
+                      {msg.templateName ? ` · Plantilla: ${msg.templateName}` : ''}
+                      {msg.errorCode ? ` · Error ${msg.errorCode}: ${msg.errorMessage || ''}` : ''}
+                    </span>
+                  </div>
+                  <span class="font-mono" style="font-size: 0.75rem; opacity: 0.75;">
+                    {msg.wamid.slice(0, 18)}…
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -770,7 +808,6 @@ function getTicketBucket(estado: string): string {
       nombre: fd.get('nombre'),
       telefono: fd.get('telefono'),
       especialidad: fd.get('especialidad'),
-      pin: fd.get('pin'),
     });
     if (result.ok) {
       toast('Maestro registrado correctamente', 'success');

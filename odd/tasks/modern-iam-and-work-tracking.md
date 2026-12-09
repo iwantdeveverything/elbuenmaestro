@@ -20,9 +20,9 @@ Branch: feat/modern-iam-and-work-tracking | Delivery strategy: pending (work-uni
 - [x] **T1** (S1, S2) | route: inline (WhatsApp Cloud API client, MX `+52`/`521` normalizer, Standard Webhooks + `X-Hub-Signature-256` verifiers, advanced webhook router, unit tests) | status: done | commit: `0588f26` | evidence: `pnpm test` (42/42 GREEN), `pnpm run typecheck` (0 errors)
 - [x] **T2** (S1, S2, S3) | route: inline (Postgres migration `20261209030838_modern_iam_and_tracking.sql` + `schema.sql` + `.env.example` + strict RLS policies) | status: done | commit: `f0f229d` | Risk: item 1 (database schema)
 - [x] **T3** (S3) | route: inline (Domain types, weighted hitos + change orders + hash-chained `ticket_events` state machine, Supabase & LocalFallback repositories, tests) | status: done | commit: `e7f874e` | evidence: `pnpm test` (44/44 GREEN), `pnpm run typecheck` (0 errors)
-- [x] **T4** (S1, S2) | route: inline (Unified IAM session resolution, `/api/auth/whatsapp/*`, `/api/auth/hooks/send-sms`, `/api/webhooks/whatsapp`, `/api/tickets/action` RBAC upgrade & tests) | status: done | evidence: `pnpm test` (44/44 GREEN), `pnpm run typecheck` (0 errors) | Risk: item 2 (security: auth, OTP, webhook signatures)
-- [ ] **T5** (S1, S2, S3) | route: inline (Upgrade `/maestro`, `/ticket/[codigo]`, `/admin`, `/login`, `/mi-cuenta` UIs + neutral Spanish copy) | status: in_progress
-- [ ] **T6** (S1, S2, S3) | route: inline + `odd-independent-verifier` (`Risk: item 1, item 2, item 4`) | status: pending
+- [x] **T4** (S1, S2) | route: inline (Unified IAM session resolution, `/api/auth/whatsapp/*`, `/api/auth/hooks/send-sms`, `/api/webhooks/whatsapp`, `/api/tickets/action` RBAC upgrade & tests) | status: done | commit: `14e6d0c` | evidence: `pnpm test` (44/44 GREEN), `pnpm run typecheck` (0 errors) | Risk: item 2 (security: auth, OTP, webhook signatures)
+- [x] **T5** (S1, S2, S3) | route: inline (Upgrade `/maestro`, `/ticket/[codigo]`, `/admin`, `/login`, `PlatformShowcase`, `/obra` UIs + neutral Spanish copy) | status: done | evidence: `pnpm test` (44/44 GREEN), `pnpm run typecheck` (0 errors), `pnpm run build` (51 static + SSR) | Risk: item 2 (security: auth UI & client action gates)
+- [ ] **T6** (S1, S2, S3) | route: inline + `odd-independent-verifier` (`Risk: item 1, item 2, item 4`) | status: in_progress
 
 ## Log
 

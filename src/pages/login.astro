@@ -108,7 +108,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     <Card variant="default" padding="lg">
       <h3 class="shortcuts-title">Accesos Directos de Obra</h3>
       <p class="auth-desc">
-        Si ya cuentas con un folio de seguimiento o PIN de maestro albañil, ingresa directo sin crear cuenta:
+        Si ya cuentas con un folio de seguimiento o número registrado como maestro albañil, ingresa directo con WhatsApp OTP:
       </p>
       <div class="shortcut-list">
         <Button href="/ticket" variant="ghost" fullWidth>
@@ -116,8 +116,8 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
           <span>Seguir Folio por Código</span>
         </Button>
         <Button href="/maestro" variant="ghost" fullWidth>
-          <Icon name="lock" size={16} />
-          <span>Portal Maestro (PIN)</span>
+          <Icon name="whatsapp" size={16} />
+          <span>Portal Maestro (WhatsApp OTP)</span>
         </Button>
         <Button href="/obra" variant="ghost" fullWidth>
           <Icon name="brick" size={16} />

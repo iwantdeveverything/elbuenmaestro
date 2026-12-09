@@ -3,16 +3,16 @@ import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta } from '../../modules/tickets/domain/ticketStateMachine.ts';
-import { MAESTRO_SESSION_COOKIE, verifyMaestroSessionCookie } from '../../modules/security/session.ts';
+import { resolveUnifiedActor } from '../../modules/auth/supabaseAuth.ts';
 import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
 
 export const prerender = false;
 
 const repo = getTicketRepository();
-const maestroSession = verifyMaestroSessionCookie(Astro.cookies.get(MAESTRO_SESSION_COOKIE)?.value);
-const maestros = maestroSession ? await repo.listMaestros() : [];
-const maestro = maestroSession
-  ? maestros.find((m) => m.id === maestroSession.maestroId && m.activo) ?? null
+const actor = await resolveUnifiedActor(Astro.cookies);
+const maestros = actor.maestroId ? await repo.listMaestros() : [];
+const maestro = actor.maestroId
+  ? maestros.find((m) => m.id === actor.maestroId && m.activo) ?? null
   : null;
 const misTickets = maestro ? await repo.listTickets({ maestroId: maestro.id }) : [];
 const turnstileSiteKey = getTurnstileSiteKey();
@@ -47,8 +47,8 @@ function getGroupKey(estado: string): string {
   title={maestro ? `Hola, ${maestro.nombre}` : 'Portal del Maestro Albañil'}
   subtitle={
     maestro
-      ? `Especialidad: ${maestro.especialidad} · Sube evidencia de tus citas, presupuestos, firmas y control de materiales desde tu celular.`
-      : 'Ingresa tu PIN de 4 dígitos para revisar tus obras asignadas y reportar avances desde campo.'
+      ? `Especialidad: ${maestro.especialidad} · Gestiona tus hitos, órdenes de cambio, evidencias y materiales desde tu celular o WhatsApp.`
+      : 'Ingresa con tu número de WhatsApp para recibir tu código de un solo uso y operar tus obras en campo.'
   }
   roleBadge="Portal Maestro Albañil"
   activeNav="maestro"
@@ -58,28 +58,27 @@ function getGroupKey(estado: string): string {
       <div class="p-card-header">
         <div>
           <span class="login-kicker">
-            <Icon name="lock" size={15} />
-            <span>Acceso móvil rápido</span>
+            <Icon name="whatsapp" size={15} />
+            <span>Autenticación directa por WhatsApp</span>
           </span>
-          <h2>Ingreso con PIN de Maestro</h2>
+          <h2>Acceso Seguro sin Contraseñas</h2>
           <p class="login-sub">
-            Sin correos ni contraseñas largas. Escribe tu PIN personal de 4 dígitos.
+            Escribe tu número de WhatsApp registrado en Cancún y te enviaremos un código temporal de 6 dígitos.
           </p>
         </div>
       </div>
 
-      <form id="maestro-login-form" class="login-form">
+      <form id="maestro-otp-request-form" class="login-form">
         <div>
-          <label class="p-label" for="maestro-pin">Tu PIN de Maestro</label>
+          <label class="p-label" for="maestro-phone">Tu WhatsApp (10 dígitos o +52)</label>
           <input
-            id="maestro-pin"
-            name="pin"
-            type="password"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            class="p-input font-mono pin-field"
-            placeholder="••••"
-            maxlength="8"
+            id="maestro-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            class="p-input font-mono"
+            placeholder="998 111 2233"
             required
           />
         </div>
@@ -93,16 +92,51 @@ function getGroupKey(estado: string): string {
 
         <p id="maestro-login-error" class="inline-error" role="alert" hidden></p>
 
-        <button type="submit" class="p-btn p-btn-primary login-submit">
+        <button type="submit" id="btn-maestro-send-otp" class="p-btn p-btn-whatsapp login-submit">
+          <Icon name="whatsapp" size={18} />
+          <span>Enviar Código por WhatsApp</span>
+        </button>
+      </form>
+
+      <form id="maestro-otp-verify-form" class="login-form" hidden>
+        <div class="tactile-recessed" style="padding: 0.75rem 0.9rem; border-radius: 10px;">
+          <p id="maestro-otp-sent-hint" class="login-sub" style="margin: 0;"></p>
+        </div>
+
+        <div>
+          <label class="p-label" for="maestro-otp-code">Código de 6 dígitos recibido</label>
+          <input
+            id="maestro-otp-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            class="p-input font-mono pin-field"
+            placeholder="123456"
+            required
+          />
+        </div>
+
+        <p id="maestro-verify-error" class="inline-error" role="alert" hidden></p>
+
+        <button type="submit" id="btn-maestro-verify-otp" class="p-btn p-btn-primary login-submit">
           <Icon name="hammer" size={18} />
-          <span>Entrar a Mis Obras Asignadas</span>
+          <span>Verificar y Entrar a Mis Obras</span>
         </button>
 
-        <div class="login-footer-link">
-          <p>¿Eres maestro albañil en Cancún y aún no tienes tu PIN?</p>
-          <a href="/obra">Consulta las obras abiertas y regístrate gratis →</a>
-        </div>
+        <button type="button" id="btn-maestro-otp-back" class="p-btn p-btn-secondary">
+          Cambiar número / Reenviar
+        </button>
       </form>
+
+      <div class="login-footer-link" style="margin-top: 1rem;">
+        <p>¿Prefieres entrar con Google o correo vinculado?</p>
+        <a href="/login?next=/maestro">Ir al acceso unificado →</a>
+        <p style="margin-top: 0.5rem;">¿Aún no estás en la cartera de maestros en Cancún?</p>
+        <a href="/obra">Consulta las obras abiertas y regístrate gratis →</a>
+      </div>
     </div>
   ) : (
     <div class="maestro-workspace">
@@ -392,13 +426,19 @@ function getGroupKey(estado: string): string {
                           </div>
                           <div>
                             <label class="p-label">Porcentaje total de obra *</label>
-                            <select name="porcentajeAvance" class="p-select" required>
-                              <option value="20" selected={ticket.porcentajeAvance < 25}>20% — Inicio y trazo</option>
-                              <option value="40" selected={ticket.porcentajeAvance >= 25 && ticket.porcentajeAvance < 50}>40% — Obra en proceso</option>
-                              <option value="60" selected={ticket.porcentajeAvance >= 50 && ticket.porcentajeAvance < 75}>60% — Más de la mitad</option>
-                              <option value="85" selected={ticket.porcentajeAvance >= 75 && ticket.porcentajeAvance < 100}>85% — Detalles y acabados</option>
-                              <option value="100">100% — Obra Terminada y Entregada</option>
-                            </select>
+                            {(ticket.hitos?.length ?? 0) > 0 ? (
+                              <p class="field-hint" style="margin: 0.35rem 0; font-size: 0.85rem;">
+                                Calculado automáticamente por hitos aprobados ({ticket.porcentajeAvance}%).
+                              </p>
+                            ) : (
+                              <select name="porcentajeAvance" class="p-select" required>
+                                <option value="20" selected={ticket.porcentajeAvance < 25}>20% — Inicio y trazo</option>
+                                <option value="40" selected={ticket.porcentajeAvance >= 25 && ticket.porcentajeAvance < 50}>40% — Obra en proceso</option>
+                                <option value="60" selected={ticket.porcentajeAvance >= 50 && ticket.porcentajeAvance < 75}>60% — Más de la mitad</option>
+                                <option value="85" selected={ticket.porcentajeAvance >= 75 && ticket.porcentajeAvance < 100}>85% — Detalles y acabados</option>
+                                <option value="100">100% — Obra Terminada y Entregada</option>
+                              </select>
+                            )}
                           </div>
                           <button type="submit" class="p-btn p-btn-primary full-btn">
                             Publicar Foto de Avance
@@ -457,6 +497,128 @@ function getGroupKey(estado: string): string {
                           </div>
                           <button type="submit" class="p-btn p-btn-secondary full-btn">
                             Guardar Material en Lista
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+
+                    {/* Weighted Milestones (Hitos) & Change Orders */}
+                    <div class="p-grid-2" style="margin-top: 1rem;">
+                      <div class="subpanel tactile-recessed">
+                        <h3 class="subpanel-title">
+                          <Icon name="check" size={17} />
+                          <span>Partidas / Hitos Ponderados ({ticket.hitos?.length ?? 0})</span>
+                        </h3>
+                        {(ticket.hitos?.length ?? 0) > 0 && (
+                          <div class="mat-rows" style="margin-bottom: 0.85rem;">
+                            {ticket.hitos!.map((h) => (
+                              <div class="mat-row">
+                                <div>
+                                  <strong>#{h.orden} {h.titulo}</strong>
+                                  <span class="mat-row-sub">
+                                    Peso: {h.pesoPorcentaje}% · Estado: <strong>{h.estado}</strong>
+                                  </span>
+                                </div>
+                                <div class="mat-row-actions">
+                                  {(h.estado === 'pendiente' || h.estado === 'observado') && (
+                                    <button
+                                      type="button"
+                                      class="p-btn p-btn-secondary btn-hito-state"
+                                      data-ticket-id={ticket.id}
+                                      data-hito-id={h.id}
+                                      data-next-state="en_progreso"
+                                    >
+                                      Iniciar
+                                    </button>
+                                  )}
+                                  {(h.estado === 'pendiente' || h.estado === 'en_progreso' || h.estado === 'observado') && (
+                                    <button
+                                      type="button"
+                                      class="p-btn p-btn-primary btn-hito-state"
+                                      data-ticket-id={ticket.id}
+                                      data-hito-id={h.id}
+                                      data-next-state="enviado_revision"
+                                    >
+                                      Enviar a Revisión
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {((ticket.hitos ?? []).reduce((s, h) => s + h.pesoPorcentaje, 0) < 100) && (
+                          <form class="create-hito-form subpanel-form" data-ticket-id={ticket.id}>
+                            <div class="p-grid-2">
+                              <div>
+                                <label class="p-label">Nueva partida *</label>
+                                <input name="titulo" class="p-input" placeholder="Ej. Cimentación y desplante" required />
+                              </div>
+                              <div>
+                                <label class="p-label">Peso (%) *</label>
+                                <input
+                                  name="pesoPorcentaje"
+                                  type="number"
+                                  min="1"
+                                  max={100 - (ticket.hitos ?? []).reduce((s, h) => s + h.pesoPorcentaje, 0)}
+                                  class="p-input"
+                                  placeholder={`Máx ${100 - (ticket.hitos ?? []).reduce((s, h) => s + h.pesoPorcentaje, 0)}%`}
+                                  required
+                                />
+                              </div>
+                            </div>
+                            <button type="submit" class="p-btn p-btn-secondary full-btn">
+                              Agregar Hito Ponderado
+                            </button>
+                          </form>
+                        )}
+                      </div>
+
+                      <div class="subpanel tactile-recessed">
+                        <h3 class="subpanel-title accent-title">
+                          <Icon name="file-check" size={17} />
+                          <span>Órdenes de Cambio ({ticket.cambios?.length ?? 0})</span>
+                        </h3>
+                        {(ticket.cambios?.length ?? 0) > 0 && (
+                          <div class="mat-rows" style="margin-bottom: 0.85rem;">
+                            {ticket.cambios!.map((c) => (
+                              <div class="mat-row">
+                                <div>
+                                  <strong>{c.folioCambio} · {c.titulo}</strong>
+                                  <span class="mat-row-sub">
+                                    +{formatCurrency(c.montoManoObra + c.montoMateriales)} ({c.diasAdicionales} d) · {c.estado}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <form class="propose-cambio-form subpanel-form" data-ticket-id={ticket.id}>
+                          <div>
+                            <label class="p-label">Trabajo adicional *</label>
+                            <input name="titulo" class="p-input" placeholder="Ej. Impermeabilización de corona" required />
+                          </div>
+                          <div>
+                            <label class="p-label">Detalle técnico *</label>
+                            <textarea name="descripcion" class="p-textarea" rows="2" placeholder="Describe el trabajo adicional solicitado..." required></textarea>
+                          </div>
+                          <div class="p-grid-2">
+                            <div>
+                              <label class="p-label">Mano Obra ($ MXN)</label>
+                              <input name="montoManoObra" type="number" min="0" step="50" value="0" class="p-input" required />
+                            </div>
+                            <div>
+                              <label class="p-label">Materiales ($ MXN)</label>
+                              <input name="montoMateriales" type="number" min="0" step="50" value="0" class="p-input" required />
+                            </div>
+                          </div>
+                          <div>
+                            <label class="p-label">Días adicionales</label>
+                            <input name="diasAdicionales" type="number" min="0" value="1" class="p-input" required />
+                          </div>
+                          <button type="submit" class="p-btn p-btn-secondary full-btn">
+                            Proponer Orden de Cambio
                           </button>
                         </form>
                       </div>
@@ -670,28 +832,87 @@ function getGroupKey(estado: string): string {
     });
   });
 
-  // Maestro PIN Login
-  const loginForm = document.getElementById('maestro-login-form') as HTMLFormElement | null;
-  loginForm?.addEventListener('submit', async (e) => {
+  // Maestro WhatsApp OTP Login (2-step)
+  const otpReqForm = document.getElementById('maestro-otp-request-form') as HTMLFormElement | null;
+  const otpVerifyForm = document.getElementById('maestro-otp-verify-form') as HTMLFormElement | null;
+  const otpSentHint = document.getElementById('maestro-otp-sent-hint');
+  let activeMaestroPhone = '';
+
+  otpReqForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = document.getElementById('maestro-login-error');
+    const btn = document.getElementById('btn-maestro-send-otp') as HTMLButtonElement | null;
     if (err) err.hidden = true;
-    const fd = new FormData(loginForm);
-    const result = await postAction({
-      action: 'maestro_login',
-      pin: fd.get('pin'),
-      turnstileToken: fd.get('cf-turnstile-response') || '',
+    if (btn) btn.disabled = true;
+
+    const fd = new FormData(otpReqForm);
+    activeMaestroPhone = String(fd.get('phone') || '').trim();
+    const res = await fetch('/api/auth/whatsapp/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: activeMaestroPhone,
+        purpose: 'maestro_login',
+        turnstileToken: fd.get('cf-turnstile-response') || '',
+      }),
     });
+    const result = await res.json();
+    if (btn) btn.disabled = false;
+
     if (result.ok) {
-      window.location.reload();
+      otpReqForm.hidden = true;
+      if (otpVerifyForm) otpVerifyForm.hidden = false;
+      if (otpSentHint) {
+        otpSentHint.textContent = `Código enviado por WhatsApp a ${result.maskedPhone || activeMaestroPhone}. Expira en 5 minutos.`;
+      }
+      toast('Código enviado a tu WhatsApp', 'success');
     } else if (err) {
-      err.textContent = result.error || 'PIN incorrecto.';
+      err.textContent = result.error || 'No se pudo enviar el código por WhatsApp.';
       err.hidden = false;
     }
   });
 
+  otpVerifyForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('maestro-verify-error');
+    const btn = document.getElementById('btn-maestro-verify-otp') as HTMLButtonElement | null;
+    if (err) err.hidden = true;
+    if (btn) btn.disabled = true;
+
+    const fd = new FormData(otpVerifyForm);
+    const res = await fetch('/api/auth/whatsapp/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: activeMaestroPhone,
+        code: fd.get('code'),
+        purpose: 'maestro_login',
+        turnstileToken: otpReqForm?.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value || '',
+      }),
+    });
+    const result = await res.json();
+    if (result.ok) {
+      window.location.reload();
+    } else {
+      if (btn) btn.disabled = false;
+      if (err) {
+        err.textContent = result.error || 'Código incorrecto o expirado.';
+        err.hidden = false;
+      }
+    }
+  });
+
+  document.getElementById('btn-maestro-otp-back')?.addEventListener('click', () => {
+    if (otpVerifyForm) otpVerifyForm.hidden = true;
+    if (otpReqForm) otpReqForm.hidden = false;
+  });
+
   document.getElementById('btn-maestro-logout')?.addEventListener('click', async () => {
-    await postAction({ action: 'maestro_logout' });
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
     window.location.reload();
   });
 
@@ -762,13 +983,14 @@ function getGroupKey(estado: string): string {
       try {
         const fotoDataUrl = await compressImageFile(fileInput.files[0]);
         const fd = new FormData(form);
+        const pctRaw = fd.get('porcentajeAvance');
         const result = await postAction({
           action: 'add_evidencia',
           ticketId: form.dataset.ticketId,
           autorRol: 'maestro',
           autorNombre: form.dataset.autorNombre,
           descripcion: fd.get('descripcion'),
-          porcentajeAvance: Number(fd.get('porcentajeAvance')),
+          porcentajeAvance: pctRaw !== null ? Number(pctRaw) : 0,
           fotoDataUrl,
         });
 
@@ -837,6 +1059,69 @@ function getGroupKey(estado: string): string {
       } else {
         toast(result.error || 'No se pudo actualizar el material.', 'error');
         btn.disabled = false;
+      }
+    });
+  });
+
+  // Create Weighted Milestone (Hito)
+  document.querySelectorAll<HTMLFormElement>('.create-hito-form').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const result = await postAction({
+        action: 'create_hito',
+        ticketId: form.dataset.ticketId,
+        titulo: fd.get('titulo'),
+        pesoPorcentaje: Number(fd.get('pesoPorcentaje')),
+      });
+      if (result.ok) {
+        toast('Hito agregado a la obra', 'success');
+        window.location.reload();
+      } else {
+        toast(result.error || 'No se pudo agregar el hito.', 'error');
+      }
+    });
+  });
+
+  // Update Milestone State (Iniciar / Enviar a Revisión)
+  document.querySelectorAll<HTMLButtonElement>('.btn-hito-state').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const result = await postAction({
+        action: 'update_hito_estado',
+        ticketId: btn.dataset.ticketId,
+        hitoId: btn.dataset.hitoId,
+        estado: btn.dataset.nextState,
+      });
+      if (result.ok) {
+        toast('Estado del hito actualizado', 'success');
+        window.location.reload();
+      } else {
+        toast(result.error || 'No se pudo actualizar el hito.', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Propose Change Order (Orden de Cambio)
+  document.querySelectorAll<HTMLFormElement>('.propose-cambio-form').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const result = await postAction({
+        action: 'propose_cambio',
+        ticketId: form.dataset.ticketId,
+        titulo: fd.get('titulo'),
+        descripcion: fd.get('descripcion'),
+        montoManoObra: Number(fd.get('montoManoObra')),
+        montoMateriales: Number(fd.get('montoMateriales')),
+        diasAdicionales: Number(fd.get('diasAdicionales')),
+      });
+      if (result.ok) {
+        toast('Orden de cambio enviada al cliente', 'success');
+        window.location.reload();
+      } else {
+        toast(result.error || 'No se pudo enviar la orden de cambio.', 'error');
       }
     });
   });

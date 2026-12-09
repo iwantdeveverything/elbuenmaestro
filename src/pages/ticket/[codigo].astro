@@ -2,16 +2,23 @@
 import PlatformLayout from '../../layouts/PlatformLayout.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
-import { getStatusMeta, TICKET_STATUS_STEPS } from '../../modules/tickets/domain/ticketStateMachine.ts';
+import {
+  computeApprovedBudgetTotals,
+  getStatusMeta,
+  TICKET_STATUS_STEPS,
+  verifyTicketEventChain,
+} from '../../modules/tickets/domain/ticketStateMachine.ts';
 import { getWhatsAppUrl } from '../../config/site.ts';
 import { getTurnstileSiteKey } from '../../modules/security/turnstile.ts';
 import {
-  ADMIN_SESSION_COOKIE,
+  hasClientTicketAccess,
+  resolveUnifiedActor,
+} from '../../modules/auth/supabaseAuth.ts';
+import {
   CLIENTE_TICKET_COOKIE,
   buildSessionCookieOptions,
   computeAgreementHash,
   createClienteTicketSessionToken,
-  verifyAdminSessionCookie,
   verifyClientAccessToken,
   verifyClienteTicketSessionCookie,
 } from '../../modules/security/session.ts';
@@ -23,10 +30,8 @@ const repo = getTicketRepository();
 const ticket = await repo.getTicketByCodigo(codigo);
 const turnstileSiteKey = getTurnstileSiteKey();
 
+const actor = await resolveUnifiedActor(Astro.cookies);
 const queryClientToken = Astro.url.searchParams.get('t') || '';
-const isAdmin = Boolean(
-  verifyAdminSessionCookie(Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value)
-);
 const hasValidTokenParam = ticket
   ? verifyClientAccessToken(queryClientToken, ticket.id, ticket.codigo)
   : false;
@@ -48,7 +53,12 @@ if (ticket && hasValidTokenParam && !hasValidClientCookie) {
   );
 }
 
-const isClientAuthorized = Boolean(ticket && (isAdmin || hasValidTokenParam || hasValidClientCookie));
+const isClientAuthorized = Boolean(
+  ticket && (hasClientTicketAccess(Astro.cookies, ticket, actor) || hasValidTokenParam)
+);
+
+const budgetTotals = ticket ? computeApprovedBudgetTotals(ticket) : null;
+const chainIntegrity = ticket ? verifyTicketEventChain(ticket.eventos ?? []) : { valid: true };
 
 const agreementHash =
   ticket && ticket.firmaClienteData && ticket.firmaClienteFecha
@@ -167,29 +177,27 @@ const CLIENT_PROCESS_STEPS = [
       <div class="p-card-header">
         <div>
           <span class="verify-kicker">
-            <Icon name="lock" size={15} />
-            <span>Protección de privacidad</span>
+            <Icon name="whatsapp" size={15} />
+            <span>Verificación segura vía WhatsApp</span>
           </span>
           <h2>Verificación de titular del folio</h2>
           <p class="verify-desc">
-            Para proteger tu domicilio y presupuesto, ingresa los <strong>últimos 4 dígitos</strong> del teléfono registrado en la obra <code class="font-mono">{ticket.codigo}</code>.
+            Para proteger tu domicilio y presupuesto en <code class="font-mono">{ticket.codigo}</code>, ingresa el WhatsApp registrado y recibe un código de un solo uso.
           </p>
         </div>
       </div>
 
-      <form id="verify-cliente-form" data-codigo={ticket.codigo} class="verify-form">
+      <form id="verify-cliente-otp-req" data-codigo={ticket.codigo} class="verify-form">
         <div>
-          <label class="p-label" for="phone-last4">Últimos 4 dígitos de tu teléfono</label>
+          <label class="p-label" for="cliente-wa-phone">Tu número de WhatsApp (10 dígitos)</label>
           <input
-            id="phone-last4"
-            name="phoneLast4"
-            type="password"
-            inputmode="numeric"
-            pattern="[0-9]{4}"
-            maxlength="4"
-            class="p-input font-mono pin-input"
-            placeholder="••••"
-            autocomplete="off"
+            id="cliente-wa-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            class="p-input font-mono"
+            placeholder="998 234 5678"
+            autocomplete="tel"
             required
           />
         </div>
@@ -203,11 +211,39 @@ const CLIENT_PROCESS_STEPS = [
 
         <p id="verify-cliente-error" class="inline-error" role="alert" hidden></p>
 
-        <button type="submit" class="p-btn p-btn-primary verify-submit">
+        <button type="submit" id="btn-cliente-send-otp" class="p-btn p-btn-whatsapp verify-submit">
+          <Icon name="whatsapp" size={18} />
+          <span>Enviar Código por WhatsApp</span>
+        </button>
+      </form>
+
+      <form id="verify-cliente-otp-confirm" data-codigo={ticket.codigo} class="verify-form" hidden>
+        <p id="cliente-otp-hint" class="verify-desc"></p>
+        <div>
+          <label class="p-label" for="cliente-wa-code">Código de 6 dígitos</label>
+          <input
+            id="cliente-wa-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            class="p-input font-mono pin-input"
+            placeholder="123456"
+            autocomplete="one-time-code"
+            required
+          />
+        </div>
+        <p id="verify-cliente-code-error" class="inline-error" role="alert" hidden></p>
+        <button type="submit" id="btn-cliente-confirm-otp" class="p-btn p-btn-primary verify-submit">
           <Icon name="shield" size={18} />
           <span>Desbloquear Pasaporte de Obra</span>
         </button>
       </form>
+
+      <p class="verify-desc" style="margin-top: 1rem; font-size: 0.84rem;">
+        ¿Ya vinculaste tu cuenta? <a href={`/login?next=/ticket/${ticket.codigo}`}>Inicia sesión en Mi Cuenta →</a>
+      </p>
     </div>
   ) : (
     <div class="passport-stack">
@@ -351,8 +387,12 @@ const CLIENT_PROCESS_STEPS = [
                 <strong class="tabular-nums">{formatCurrency(ticket.presupuestoMaterialesEstimado)}</strong>
               </div>
               <div class="budget-total-cell">
-                <span class="budget-kicker">Total Estimado ({ticket.presupuestoDiasEstimados} días)</span>
-                <strong class="tabular-nums total-amount">{formatCurrency(totalPresupuesto)}</strong>
+                <span class="budget-kicker">
+                  Total Autorizado ({budgetTotals?.diasTotales ?? ticket.presupuestoDiasEstimados} días)
+                </span>
+                <strong class="tabular-nums total-amount">
+                  {formatCurrency(budgetTotals?.totalAutorizado ?? totalPresupuesto)}
+                </strong>
               </div>
             </div>
           </div>
@@ -529,6 +569,148 @@ const CLIENT_PROCESS_STEPS = [
           )}
         </section>
       </div>
+
+      <!-- Weighted Milestones (Hitos) & Change Orders (Órdenes de Cambio) -->
+      {((ticket.hitos?.length ?? 0) > 0 || (ticket.cambios?.length ?? 0) > 0) && (
+        <div class="p-grid-2">
+          {(ticket.hitos?.length ?? 0) > 0 && (
+            <section class="p-card">
+              <div class="panel-title-row">
+                <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="check" size={18} /></span>
+                <h2>Partidas e Hitos de Obra ({ticket.hitos!.length})</h2>
+              </div>
+              <div class="materials-list">
+                {ticket.hitos!.map((h) => (
+                  <article class="material-item tactile-recessed">
+                    <div class="material-top">
+                      <div>
+                        <strong class="material-name">#{h.orden} · {h.titulo}</strong>
+                        <span class="material-sub">
+                          Peso en avance: <strong class="font-mono">{h.pesoPorcentaje}%</strong>
+                          {h.descripcion ? ` · ${h.descripcion}` : ''}
+                        </span>
+                      </div>
+                      <span class:list={['p-badge mat-pill', h.estado === 'aprobado' ? 'mat-ok' : 'mat-pending']}>
+                        {h.estado}
+                      </span>
+                    </div>
+                    {h.observaciones && <p class="material-notes">Nota: {h.observaciones}</p>}
+                    {h.estado === 'enviado_revision' && (
+                      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                        <button
+                          type="button"
+                          class="p-btn p-btn-primary btn-client-hito"
+                          data-ticket-id={ticket.id}
+                          data-hito-id={h.id}
+                          data-next-state="aprobado"
+                        >
+                          <Icon name="check" size={15} />
+                          <span>Aprobar Hito (+{h.pesoPorcentaje}%)</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="p-btn p-btn-secondary btn-client-hito"
+                          data-ticket-id={ticket.id}
+                          data-hito-id={h.id}
+                          data-next-state="observado"
+                        >
+                          Reportar Detalle
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(ticket.cambios?.length ?? 0) > 0 && (
+            <section class="p-card">
+              <div class="panel-title-row">
+                <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="file-check" size={18} /></span>
+                <h2>Órdenes de Cambio ({ticket.cambios!.length})</h2>
+              </div>
+              <div class="materials-list">
+                {ticket.cambios!.map((c) => (
+                  <article class="material-item tactile-recessed">
+                    <div class="material-top">
+                      <div>
+                        <strong class="material-name">{c.folioCambio} · {c.titulo}</strong>
+                        <span class="material-sub">
+                          +{formatCurrency(c.montoManoObra + c.montoMateriales)} · {c.diasAdicionales} día(s)
+                        </span>
+                      </div>
+                      <span class:list={['p-badge mat-pill', c.estado === 'aprobado' ? 'mat-ok' : 'mat-pending']}>
+                        {c.estado}
+                      </span>
+                    </div>
+                    <p class="material-notes">{c.descripcion}</p>
+                    {c.agreementHash && (
+                      <div class="sha-seal" style="margin-top: 0.45rem;">
+                        <Icon name="shield" size={13} />
+                        <span class="font-mono">SHA-256: {c.agreementHash.slice(0, 22)}…</span>
+                      </div>
+                    )}
+                    {c.estado === 'propuesto' && (
+                      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                        <button
+                          type="button"
+                          class="p-btn p-btn-primary btn-client-cambio"
+                          data-ticket-id={ticket.id}
+                          data-cambio-id={c.id}
+                          data-decision="aprobado"
+                          data-client-name={ticket.clienteNombre}
+                        >
+                          Aprobar Orden de Cambio
+                        </button>
+                        <button
+                          type="button"
+                          class="p-btn p-btn-secondary btn-client-cambio"
+                          data-ticket-id={ticket.id}
+                          data-cambio-id={c.id}
+                          data-decision="rechazado"
+                          data-client-name={ticket.clienteNombre}
+                        >
+                          Rechazar
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      <!-- Immutable Hash-Chained Audit Log -->
+      {(ticket.eventos?.length ?? 0) > 0 && (
+        <section class="p-card" aria-labelledby="audit-log-heading">
+          <div class="panel-title-row" style="justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 0.6rem;">
+            <div style="display: flex; align-items: center; gap: 0.65rem;">
+              <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="shield" size={18} /></span>
+              <h2 id="audit-log-heading">Bitácora Inmutable de Obra ({ticket.eventos!.length})</h2>
+            </div>
+            <span class="p-badge tactile-recessed font-mono" style="font-size: 0.75rem;">
+              {chainIntegrity.valid ? 'Cadena SHA-256 Verificada ✓' : 'Alerta de Integridad'}
+            </span>
+          </div>
+          <div class="materials-list" style="margin-top: 0.8rem;">
+            {ticket.eventos!.slice().reverse().map((ev) => (
+              <div class="material-item tactile-recessed">
+                <div class="material-top">
+                  <strong>{ev.summary}</strong>
+                  <span class="evidence-date font-mono">{formatDate(ev.createdAt)}</span>
+                </div>
+                <span class="material-sub">
+                  Actor: <strong>{ev.actorNombre}</strong> ({ev.actorRol}) · Hash:{' '}
+                  <code class="font-mono">{ev.eventHash.slice(0, 14)}…</code>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <!-- Process Roadmap -->
       <section class="p-card" aria-labelledby="roadmap-heading">
@@ -717,31 +899,129 @@ const CLIENT_PROCESS_STEPS = [
     });
   }
 
-  // Phone Last-4 Verification
-  const verifyForm = document.getElementById('verify-cliente-form') as HTMLFormElement | null;
-  verifyForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(verifyForm);
-    const err = document.getElementById('verify-cliente-error');
-    if (err) err.hidden = true;
+  // Client WhatsApp OTP Verification (2-step)
+  const verifyReqForm = document.getElementById('verify-cliente-otp-req') as HTMLFormElement | null;
+  const verifyConfirmForm = document.getElementById('verify-cliente-otp-confirm') as HTMLFormElement | null;
+  const otpHint = document.getElementById('cliente-otp-hint');
+  let activeClientPhone = '';
 
-    const res = await fetch('/api/tickets/action', {
+  verifyReqForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(verifyReqForm);
+    const err = document.getElementById('verify-cliente-error');
+    const btn = document.getElementById('btn-cliente-send-otp') as HTMLButtonElement | null;
+    if (err) err.hidden = true;
+    if (btn) btn.disabled = true;
+
+    activeClientPhone = String(fd.get('phone') || '').trim();
+    const res = await fetch('/api/auth/whatsapp/request-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action: 'verify_cliente_ticket',
-        codigo: verifyForm.dataset.codigo,
-        phoneLast4: fd.get('phoneLast4'),
+        phone: activeClientPhone,
+        purpose: 'cliente_verify',
+        codigo: verifyReqForm.dataset.codigo,
         turnstileToken: fd.get('cf-turnstile-response') || '',
+      }),
+    });
+    const data = await res.json();
+    if (btn) btn.disabled = false;
+
+    if (data.ok) {
+      verifyReqForm.hidden = true;
+      if (verifyConfirmForm) verifyConfirmForm.hidden = false;
+      if (otpHint) {
+        otpHint.textContent = `Código enviado por WhatsApp a ${data.maskedPhone || activeClientPhone}.`;
+      }
+      (window as any).__ebmToast?.('Código enviado a tu WhatsApp', 'success');
+    } else if (err) {
+      err.textContent = data.error || 'No se pudo enviar el código.';
+      err.hidden = false;
+    }
+  });
+
+  verifyConfirmForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(verifyConfirmForm);
+    const err = document.getElementById('verify-cliente-code-error');
+    const btn = document.getElementById('btn-cliente-confirm-otp') as HTMLButtonElement | null;
+    if (err) err.hidden = true;
+    if (btn) btn.disabled = true;
+
+    const res = await fetch('/api/auth/whatsapp/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: activeClientPhone,
+        code: fd.get('code'),
+        purpose: 'cliente_verify',
+        codigo: verifyConfirmForm.dataset.codigo,
+        turnstileToken: verifyReqForm?.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value || '',
       }),
     });
     const data = await res.json();
     if (data.ok) {
       window.location.reload();
-    } else if (err) {
-      err.textContent = data.error || 'Los últimos 4 dígitos no coinciden.';
-      err.hidden = false;
+    } else {
+      if (btn) btn.disabled = false;
+      if (err) {
+        err.textContent = data.error || 'Código incorrecto o expirado.';
+        err.hidden = false;
+      }
     }
+  });
+
+  // Client Milestone Approval / Observation
+  document.querySelectorAll<HTMLButtonElement>('.btn-client-hito').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await fetch('/api/tickets/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_hito_estado',
+          ticketId: btn.dataset.ticketId,
+          hitoId: btn.dataset.hitoId,
+          estado: btn.dataset.nextState,
+          clientToken: new URLSearchParams(window.location.search).get('t') || '',
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        (window as any).__ebmToast?.('Hito actualizado correctamente', 'success');
+        window.location.reload();
+      } else {
+        (window as any).__ebmToast?.(data.error || 'No se pudo actualizar el hito.', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Client Change Order Decision
+  document.querySelectorAll<HTMLButtonElement>('.btn-client-cambio').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await fetch('/api/tickets/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'decide_cambio',
+          ticketId: btn.dataset.ticketId,
+          cambioId: btn.dataset.cambioId,
+          decision: btn.dataset.decision,
+          firmaClienteNombre: btn.dataset.clientName,
+          clientToken: new URLSearchParams(window.location.search).get('t') || '',
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        (window as any).__ebmToast?.('Orden de cambio actualizada', 'success');
+        window.location.reload();
+      } else {
+        (window as any).__ebmToast?.(data.error || 'No se pudo procesar la orden de cambio.', 'error');
+        btn.disabled = false;
+      }
+    });
   });
 </script>
 
