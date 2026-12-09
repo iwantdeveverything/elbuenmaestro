@@ -1,5 +1,6 @@
 ---
 import PlatformLayout from '../../layouts/PlatformLayout.astro';
+import Icon from '../../components/ui/Icon.astro';
 import { getTicketRepository } from '../../modules/tickets/infrastructure/repositoryFactory.ts';
 import { getStatusMeta, TICKET_STATUS_STEPS } from '../../modules/tickets/domain/ticketStateMachine.ts';
 import { getWhatsAppUrl } from '../../config/site.ts';
@@ -95,81 +96,90 @@ const CLIENT_PROCESS_STEPS = [
   {
     stepNumber: 1,
     title: 'Folio generado y solicitud registrada',
-    detail:
-      'Recibimos sus requerimientos y abrimos este enlace único para que pueda consultar todo el proceso en tiempo real.',
+    detail: 'Recibimos tus requerimientos y abrimos este pasaporte digital para consultar todo el proceso.',
   },
   {
     stepNumber: 2,
     title: 'Asignación de maestro y visita técnica',
-    detail:
-      'Asignamos un maestro albañil local en Cancún para visitar su domicilio, revisar el área y tomar medidas.',
+    detail: 'Asignamos a un maestro especialista de Cancún para revisar el área y tomar medidas en sitio.',
   },
   {
     stepNumber: 3,
     title: 'Presupuesto formal de mano de obra y materiales',
-    detail:
-      'El maestro evalúa el trabajo en sitio y carga aquí su cotización detallada junto con la evidencia de la visita.',
+    detail: 'El maestro carga aquí la cotización detallada junto con las fotografías del levantamiento.',
   },
   {
     stepNumber: 4,
     title: 'Revisión y firma digital del acuerdo',
-    detail:
-      'Usted revisa el presupuesto final y, si está de acuerdo, lo aprueba directamente en esta página con su firma digital.',
+    detail: 'Revisas los montos y tiempos; si estás de acuerdo, apruebas con tu firma en pantalla.',
   },
   {
     stepNumber: 5,
-    title: 'Ejecución de obra con avances fotográficos',
-    detail:
-      'Conforme avanza el proyecto, el maestro sube fotografías del progreso y el registro de materiales para su tranquilidad.',
+    title: 'Ejecución con avances fotográficos',
+    detail: 'El maestro sube fotografías del avance diario y el control de materiales comprados.',
   },
   {
     stepNumber: 6,
     title: 'Entrega y cierre al 100%',
-    detail:
-      'Revisión final del trabajo terminado con respaldo fotográfico completo en este mismo folio.',
+    detail: 'Revisión final del trabajo terminado con respaldo fotográfico completo en este mismo folio.',
   },
 ];
 ---
 
 <PlatformLayout
-  title={ticket ? `Seguimiento de Obra · Ticket ${ticket.codigo}` : 'Ticket de Obra No Encontrado'}
+  title={ticket ? `Pasaporte de Obra · ${ticket.codigo}` : 'Folio de Obra No Encontrado'}
   subtitle={
     ticket && isClientAuthorized
       ? `Cliente: ${ticket.clienteNombre} · Zona: ${ticket.zona} · Servicio: ${ticket.servicioSolicitado}`
       : ticket
         ? `Zona: ${ticket.zona} · Servicio: ${ticket.servicioSolicitado}`
-        : 'Verifique el código de su ticket o solicite el enlace actualizado por WhatsApp.'
+        : 'Verifica el código de tu folio o solicita tu enlace privado por WhatsApp.'
   }
-  roleBadge="Seguimiento en Línea para Clientes"
+  roleBadge="Seguimiento para Clientes"
   activeNav="cliente"
 >
   {!ticket || !meta ? (
-    <div class="p-card" style="text-align: center; padding: 3rem 1.5rem; max-width: 560px; margin: 2rem auto;">
-      <h2 style="font-family: var(--font-heading); font-size: 1.4rem; margin-bottom: 0.5rem;">
-        No encontramos el ticket <code>{codigo}</code>
+    <div class="p-card not-found-card">
+      <span class="not-found-icon tactile-recessed" aria-hidden="true">
+        <Icon name="search" size={24} />
+      </span>
+      <h2>
+        No encontramos el folio <code class="font-mono">{codigo}</code>
       </h2>
-      <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
-        Verifique que el enlace esté completo o contáctenos por WhatsApp para reenviarle su acceso.
+      <p>
+        Verifica que el código esté completo o contáctanos por WhatsApp para enviarte tu acceso actualizado.
       </p>
-      <a href={getWhatsAppUrl(`Hola, busco seguimiento de mi ticket ${codigo}`)} class="p-btn p-btn-whatsapp">
-        Consultar por WhatsApp
-      </a>
+      <div class="not-found-actions">
+        <a href="/ticket" class="p-btn p-btn-secondary">Intentar otro código</a>
+        <a
+          href={getWhatsAppUrl(`Hola, busco seguimiento de mi ticket ${codigo}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="p-btn p-btn-whatsapp"
+        >
+          <Icon name="whatsapp" size={17} />
+          <span>Consultar por WhatsApp</span>
+        </a>
+      </div>
     </div>
   ) : !isClientAuthorized ? (
-    <div class="p-card" style="max-width: 480px; margin: 2rem auto;">
+    <div class="p-card verify-card">
       <div class="p-card-header">
         <div>
-          <h2 style="font-family: var(--font-heading); font-size: 1.25rem;">
-            🔒 Verificación de Titular del Ticket
-          </h2>
-          <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.35rem;">
-            Por privacidad de su domicilio y presupuesto, ingrese los <strong>últimos 4 dígitos</strong> del teléfono con el que registró su obra <code>{ticket.codigo}</code>.
+          <span class="verify-kicker">
+            <Icon name="lock" size={15} />
+            <span>Protección de privacidad</span>
+          </span>
+          <h2>Verificación de titular del folio</h2>
+          <p class="verify-desc">
+            Para proteger tu domicilio y presupuesto, ingresa los <strong>últimos 4 dígitos</strong> del teléfono registrado en la obra <code class="font-mono">{ticket.codigo}</code>.
           </p>
         </div>
       </div>
-      <form id="verify-cliente-form" data-codigo={ticket.codigo} style="display: flex; flex-direction: column; gap: 1rem;">
+
+      <form id="verify-cliente-form" data-codigo={ticket.codigo} class="verify-form">
         <div>
-          <label class="p-label" for="phone-last4">Últimos 4 dígitos de su teléfono</label>
+          <label class="p-label" for="phone-last4">Últimos 4 dígitos de tu teléfono</label>
           <input
             id="phone-last4"
             name="phoneLast4"
@@ -177,45 +187,46 @@ const CLIENT_PROCESS_STEPS = [
             inputmode="numeric"
             pattern="[0-9]{4}"
             maxlength="4"
-            class="p-input"
-            style="font-size: 1.5rem; text-align: center; letter-spacing: 0.35em; font-weight: 800;"
+            class="p-input font-mono pin-input"
             placeholder="••••"
             autocomplete="off"
             required
           />
         </div>
+
         {turnstileSiteKey && (
           <div>
-            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+            <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="auto"></div>
           </div>
         )}
-        <p id="verify-cliente-error" style="color: var(--danger); font-size: 0.85rem; display: none; text-align: center;"></p>
-        <button type="submit" class="p-btn p-btn-primary">Desbloquear Seguimiento de mi Obra</button>
+
+        <p id="verify-cliente-error" class="inline-error" role="alert" hidden></p>
+
+        <button type="submit" class="p-btn p-btn-primary verify-submit">
+          <Icon name="shield" size={18} />
+          <span>Desbloquear Pasaporte de Obra</span>
+        </button>
       </form>
     </div>
   ) : (
-    <div>
-      <!-- Status & Progress Hero Card -->
-      <section class="p-card" style={`border-left: 5px solid ${meta.badgeColor};`}>
+    <div class="passport-stack">
+      <!-- Hero Passport Card -->
+      <section class="p-card passport-hero" aria-labelledby="passport-status-heading">
         <div class="p-card-header">
           <div>
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+            <div class="passport-badges">
+              <span class="folio-foil tactile-recessed font-mono">{ticket.codigo}</span>
               <span
-                style="font-family: monospace; font-size: 1.15rem; font-weight: 800; color: var(--primary); background: rgba(245, 158, 11, 0.14); padding: 0.25rem 0.7rem; border-radius: 6px;"
+                class="p-badge status-chip tactile-recessed"
+                style={`color: ${meta.badgeColor}; border-color: ${meta.badgeColor}55;`}
               >
-                {ticket.codigo}
-              </span>
-              <span
-                class="p-badge"
-                style={`background: ${meta.badgeColor}22; color: ${meta.badgeColor}; border: 1px solid ${meta.badgeColor}66; font-size: 0.85rem;`}
-              >
-                {meta.label}
+                <span class="led-dot led-dot--green" aria-hidden="true"></span>
+                <span>{meta.label}</span>
               </span>
             </div>
-            <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 0.45rem;">
-              {meta.description}
-            </p>
+            <h2 id="passport-status-heading" class="passport-title">{ticket.servicioSolicitado} · {ticket.zona}</h2>
+            <p class="passport-desc">{meta.description}</p>
           </div>
 
           <a
@@ -226,219 +237,196 @@ const CLIENT_PROCESS_STEPS = [
             rel="noopener noreferrer"
             class="p-btn p-btn-whatsapp"
           >
-            💬 Soporte por WhatsApp
+            <Icon name="whatsapp" size={17} />
+            <span>Soporte WhatsApp</span>
           </a>
         </div>
 
-        <!-- Stepper -->
-        <div class="client-stepper">
+        <!-- 6-Stage Tactile Stepper -->
+        <div class="client-stepper" aria-label="Etapas de la obra">
           {TICKET_STATUS_STEPS.map((s) => {
             const isCurrent = s.status === ticket.estado;
             const isDone = s.stepNumber < meta.stepNumber;
             return (
-              <div class:list={['c-step', { done: isDone, current: isCurrent }]}>
-                <span class="c-step-num">{isDone ? '✓' : s.stepNumber}</span>
+              <div class:list={['c-step tactile-recessed', { done: isDone, current: isCurrent }]}>
+                <span class="c-step-num font-mono">
+                  {isDone ? '✓' : s.stepNumber}
+                </span>
                 <span class="c-step-text">{s.shortLabel.replace(/^\d+\.\s*/, '')}</span>
               </div>
             );
           })}
         </div>
 
-        <!-- Progress bar when work is underway -->
-        <div style="margin-top: 1.1rem;">
-          <div style="display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 0.35rem;">
-            <span>Avance general de su proyecto</span>
-            <strong style="color: var(--success);">{ticket.porcentajeAvance}% completado</strong>
+        <!-- Liquid Progress Gauge -->
+        <div class="passport-gauge-wrap ticket-perforation">
+          <div class="gauge-label-row">
+            <span>Avance físico verificado de tu proyecto</span>
+            <strong class="font-mono tabular-nums">{ticket.porcentajeAvance}% completado</strong>
           </div>
-          <div style="height: 10px; background: #0b0d10; border-radius: 999px; overflow: hidden;">
-            <div style={`width: ${ticket.porcentajeAvance}%; height: 100%; background: var(--success);`} />
+          <div class="gauge-track" role="progressbar" aria-valuenow={ticket.porcentajeAvance} aria-valuemin="0" aria-valuemax="100">
+            <div class="gauge-fill" style={`width: ${ticket.porcentajeAvance}%;`}></div>
           </div>
-        </div>
-      </section>
-
-      <!-- Client Process Guide: What Happens Next -->
-      <section class="p-card" style="border-top: 3px solid var(--info);">
-        <div style="margin-bottom: 1rem;">
-          <h2 style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 0.3rem;">
-            🗺️ ¿Cómo continúa su proceso a partir de aquí?
-          </h2>
-          <p style="font-size: 0.88rem; color: var(--text-muted);">
-            El Buen Maestro conecta su proyecto con maestros albañiles locales y le brinda esta plataforma de transparencia. El maestro realiza la cotización técnica de mano de obra y materiales, y usted decide si aprueba el presupuesto final con firma digital.
-          </p>
-        </div>
-
-        <div class="process-roadmap">
-          {CLIENT_PROCESS_STEPS.map((step) => {
-            const isDone = step.stepNumber < meta.stepNumber;
-            const isCurrent = step.stepNumber === meta.stepNumber;
-            return (
-              <div class:list={['roadmap-item', { done: isDone, current: isCurrent }]}>
-                <div class="roadmap-badge">
-                  {isDone ? '✓' : step.stepNumber}
-                </div>
-                <div class="roadmap-body">
-                  <div class="roadmap-title-row">
-                    <strong>{step.title}</strong>
-                    {isCurrent && <span class="roadmap-pill current">● Paso actual</span>}
-                    {isDone && <span class="roadmap-pill done">Completado</span>}
-                    {!isDone && !isCurrent && <span class="roadmap-pill upcoming">Siguiente</span>}
-                  </div>
-                  <p>{step.detail}</p>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </section>
 
       <!-- Info Grid: Requerimientos + Maestro Asignado -->
       <div class="p-grid-2">
-        <section class="p-card">
-          <h2 style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 0.75rem;">
-            📋 Detalles de su Solicitud
-          </h2>
-          <p style="font-size: 0.94rem; margin-bottom: 0.75rem;">{ticket.requerimientosCliente}</p>
-          <div style="font-size: 0.85rem; color: var(--text-muted); display: grid; gap: 0.3rem;">
-            <span>📍 <strong>Ubicación:</strong> {ticket.zona} {ticket.direccionReferencia ? `— ${ticket.direccionReferencia}` : ''}</span>
-            <span>🛠️ <strong>Servicio:</strong> {ticket.servicioSolicitado}</span>
+        <section class="p-card info-panel">
+          <div class="panel-title-row">
+            <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="clipboard" size={18} /></span>
+            <h2>Detalles de tu solicitud</h2>
+          </div>
+          <p class="req-body tactile-recessed">{ticket.requerimientosCliente}</p>
+          <div class="meta-kv-list">
+            <div>
+              <Icon name="pin" size={15} />
+              <span><strong>Ubicación:</strong> {ticket.zona} {ticket.direccionReferencia ? `— ${ticket.direccionReferencia}` : ''}</span>
+            </div>
+            <div>
+              <Icon name="wrench" size={15} />
+              <span><strong>Servicio:</strong> {ticket.servicioSolicitado}</span>
+            </div>
           </div>
         </section>
 
-        <section class="p-card">
-          <h2 style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 0.75rem;">
-            👷‍♂️ Maestro Albañil y Cita de Visita
-          </h2>
+        <section class="p-card info-panel">
+          <div class="panel-title-row">
+            <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="user" size={18} /></span>
+            <h2>Maestro Albañil y Cita Técnica</h2>
+          </div>
           {ticket.maestro ? (
-            <div style="display: grid; gap: 0.45rem;">
-              <p style="font-size: 1.02rem;">
-                Maestro Asignado: <strong style="color: var(--primary);">{ticket.maestro.nombre}</strong>
-              </p>
-              <p style="font-size: 0.88rem; color: var(--text-muted);">
-                Especialidad: {ticket.maestro.especialidad}
-              </p>
-              <p style="font-size: 0.92rem; margin-top: 0.25rem;">
-                🗓️ <strong>Fecha/Hora de Cita:</strong>{' '}
-                <span style="color: var(--text-main);">{ticket.citaFecha || 'Por confirmar horario'}</span>
-              </p>
+            <div class="maestro-assigned tactile-recessed">
+              <div class="maestro-row">
+                <span class="maestro-label">Especialista asignado</span>
+                <strong class="maestro-name">{ticket.maestro.nombre}</strong>
+              </div>
+              <div class="maestro-row">
+                <span class="maestro-label">Especialidad</span>
+                <span>{ticket.maestro.especialidad}</span>
+              </div>
+              <div class="maestro-row">
+                <span class="maestro-label">Fecha/Hora de visita</span>
+                <strong>{ticket.citaFecha || 'Por confirmar horario'}</strong>
+              </div>
             </div>
           ) : (
-            <p style="color: var(--text-muted); font-size: 0.92rem;">
-              Estamos asignando al maestro especialista ideal para su zona. En breve verá aquí su nombre y horario de visita.
-            </p>
+            <div class="maestro-pending tactile-recessed">
+              <span class="led-dot led-dot--amber" aria-hidden="true"></span>
+              <p>
+                Estamos asignando al maestro especialista ideal para tu zona. En cuanto se confirme el horario aparecerá aquí.
+              </p>
+            </div>
           )}
         </section>
       </div>
 
-      <!-- Presupuesto & Firma Digital Section -->
+      <!-- Presupuesto & Dual Digital Signatures -->
       {ticket.presupuestoManoObra !== null && (
-        <section class="p-card" style="border: 1px solid rgba(245, 158, 11, 0.4);">
+        <section class="p-card agreement-card" aria-labelledby="agreement-heading">
           <div class="p-card-header">
             <div>
-              <h2 style="font-family: var(--font-heading); font-size: 1.3rem; color: var(--primary);">
-                📝 Presupuesto Oficial y Acuerdo de Conformidad
-              </h2>
-              <p style="font-size: 0.88rem; color: var(--text-muted);">
-                Levantado en sitio con evidencia fotográfica. Para iniciar los trabajos, ambas partes firman de conformidad.
+              <span class="agreement-kicker">
+                <Icon name="file-check" size={16} />
+                <span>Acuerdo Técnico de Obra</span>
+              </span>
+              <h2 id="agreement-heading">Presupuesto Oficial y Firmas Digitales</h2>
+              <p class="agreement-sub">
+                Levantado en sitio con evidencia fotográfica. Para autorizar el arranque, ambas partes firman de conformidad.
               </p>
             </div>
           </div>
 
-          <div
-            style="background: var(--bg-card-elevated); padding: 1rem; border-radius: 10px; margin-bottom: 1.15rem;"
-          >
-            <span class="p-label">Alcance de los trabajos a realizar:</span>
-            <p style="font-size: 0.96rem; margin-bottom: 1rem;">{ticket.presupuestoDetalle}</p>
+          <div class="budget-sheet tactile-recessed">
+            <span class="p-label">Alcance detallado de los trabajos</span>
+            <p class="budget-scope">{ticket.presupuestoDetalle}</p>
 
-            <div class="p-grid-3" style="border-top: 1px solid var(--border); padding-top: 0.85rem;">
+            <div class="budget-numbers ticket-perforation">
               <div>
-                <span class="p-label">Mano de Obra</span>
-                <strong style="font-size: 1.2rem;">{formatCurrency(ticket.presupuestoManoObra)}</strong>
+                <span class="budget-kicker">Mano de Obra</span>
+                <strong class="tabular-nums">{formatCurrency(ticket.presupuestoManoObra)}</strong>
               </div>
               <div>
-                <span class="p-label">Materiales Estimados</span>
-                <strong style="font-size: 1.2rem;">{formatCurrency(ticket.presupuestoMaterialesEstimado)}</strong>
+                <span class="budget-kicker">Materiales Estimados</span>
+                <strong class="tabular-nums">{formatCurrency(ticket.presupuestoMaterialesEstimado)}</strong>
               </div>
-              <div>
-                <span class="p-label">Total Estimado ({ticket.presupuestoDiasEstimados} días)</span>
-                <strong style="font-size: 1.3rem; color: var(--primary);">
-                  {formatCurrency(totalPresupuesto)}
-                </strong>
+              <div class="budget-total-cell">
+                <span class="budget-kicker">Total Estimado ({ticket.presupuestoDiasEstimados} días)</span>
+                <strong class="tabular-nums total-amount">{formatCurrency(totalPresupuesto)}</strong>
               </div>
             </div>
           </div>
 
-          <!-- Signatures Row -->
           <div class="p-grid-2">
-            <!-- Firma del Maestro -->
-            <div style="background: #0b0d10; border: 1px solid var(--border); border-radius: 10px; padding: 1rem;">
-              <span class="p-label">1. Firma de Compromiso del Maestro Albañil</span>
+            <!-- Maestro Signature -->
+            <div class="sig-box tactile-recessed">
+              <span class="p-label">1. Firma de compromiso del Maestro</span>
               {ticket.firmaMaestroData ? (
-                <div>
-                  <img
-                    src={ticket.firmaMaestroData}
-                    alt="Firma del Maestro Albañil"
-                    style="width: 100%; height: 110px; object-fit: contain; background: #ffffff; border-radius: 8px; margin: 0.4rem 0;"
-                  />
-                  <p style="font-size: 0.82rem; color: var(--success);">
-                    ✓ Firmado por <strong>{ticket.firmaMaestroNombre}</strong> ({formatDate(ticket.firmaMaestroFecha)})
+                <div class="sig-verified">
+                  <img src={ticket.firmaMaestroData} alt="Firma del Maestro Albañil" class="sig-img" />
+                  <p class="sig-meta">
+                    <Icon name="check" size={15} />
+                    <span>Firmado por <strong>{ticket.firmaMaestroNombre}</strong> · {formatDate(ticket.firmaMaestroFecha)}</span>
                   </p>
                 </div>
               ) : (
-                <p style="font-size: 0.88rem; color: var(--text-muted);">Pendiente firma del maestro.</p>
+                <p class="sig-pending">Pendiente firma del maestro.</p>
               )}
             </div>
 
-            <!-- Firma del Cliente -->
-            <div style="background: #0b0d10; border: 1px solid var(--border); border-radius: 10px; padding: 1rem;">
-              <span class="p-label">2. Firma de Conformidad del Cliente</span>
+            <!-- Client Signature -->
+            <div class="sig-box tactile-recessed">
+              <span class="p-label">2. Firma de conformidad del Cliente</span>
               {ticket.firmaClienteData ? (
-                <div>
-                  <img
-                    src={ticket.firmaClienteData}
-                    alt="Firma del Cliente"
-                    style="width: 100%; height: 110px; object-fit: contain; background: #ffffff; border-radius: 8px; margin: 0.4rem 0;"
-                  />
-                  <p style="font-size: 0.82rem; color: var(--success);">
-                    ✓ Aprobado y firmado por <strong>{ticket.firmaClienteNombre}</strong> ({formatDate(ticket.firmaClienteFecha)})
+                <div class="sig-verified">
+                  <img src={ticket.firmaClienteData} alt="Firma del Cliente" class="sig-img" />
+                  <p class="sig-meta">
+                    <Icon name="check" size={15} />
+                    <span>Aprobado por <strong>{ticket.firmaClienteNombre}</strong> · {formatDate(ticket.firmaClienteFecha)}</span>
                   </p>
                   {agreementHash && (
-                    <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem; word-break: break-all;">
-                      Sello de integridad SHA-256: <code>{agreementHash.slice(0, 24)}…</code>
-                    </p>
+                    <div class="sha-seal">
+                      <Icon name="shield" size={14} />
+                      <span class="font-mono">SHA-256: {agreementHash.slice(0, 24)}…</span>
+                    </div>
                   )}
                 </div>
               ) : (
-                <form id="cliente-sign-form" data-codigo={ticket.codigo} style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <form id="cliente-sign-form" data-codigo={ticket.codigo} class="sign-form">
                   <div>
+                    <label class="p-label" for="firma-cliente-nombre">Tu nombre completo</label>
                     <input
+                      id="firma-cliente-nombre"
                       name="firmaClienteNombre"
                       class="p-input"
                       value={ticket.clienteNombre}
-                      placeholder="Su nombre completo"
+                      placeholder="Nombre completo para respaldo"
                       required
                     />
                   </div>
                   <div class="signature-pad-wrapper">
-                    <canvas id="cliente-signature-canvas" class="signature-canvas" width="500" height="150"></canvas>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem;">
-                      <span style="font-size: 0.75rem; color: #475569;">Dibuje su firma aquí con el dedo o cursor</span>
-                      <button
-                        type="button"
-                        id="clear-cliente-signature"
-                        style="background: #e2e8f0; color: #0f172a; border: none; border-radius: 5px; padding: 0.25rem 0.6rem; font-size: 0.75rem; font-weight: 700; cursor: pointer;"
-                      >
-                        Limpiar
+                    <canvas
+                      id="cliente-signature-canvas"
+                      class="signature-canvas"
+                      aria-label="Recuadro para dibujar tu firma digital"
+                    ></canvas>
+                    <div class="sig-pad-bar">
+                      <span>Dibuja tu firma con el dedo o cursor</span>
+                      <button type="button" id="clear-cliente-signature" class="sig-clear-btn">
+                        Limpiar trazo
                       </button>
                     </div>
                   </div>
                   {turnstileSiteKey && (
                     <div>
-                      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-                      <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+                      <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                      <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="auto"></div>
                     </div>
                   )}
-                  <button type="submit" class="p-btn p-btn-primary" style="width: 100%;">
-                    ✍️ Firmar de Conformidad y Autorizar Inicio de Obra
+                  <p id="sign-cliente-error" class="inline-error" role="alert" hidden></p>
+                  <button type="submit" id="btn-submit-client-sign" class="p-btn p-btn-primary sign-submit-btn">
+                    <Icon name="file-check" size={18} />
+                    <span>Firmar y Autorizar Inicio de Obra</span>
                   </button>
                 </form>
               )}
@@ -449,176 +437,880 @@ const CLIENT_PROCESS_STEPS = [
 
       <!-- Evidence Gallery & Materials -->
       <div class="p-grid-2">
-        <!-- Galería de Evidencias Fotográficas -->
         <section class="p-card">
-          <h2 style="font-family: var(--font-heading); font-size: 1.2rem; margin-bottom: 0.85rem;">
-            📸 Evidencias Fotográficas de su Obra ({ticket.evidencias.length})
-          </h2>
+          <div class="panel-title-row">
+            <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="camera" size={18} /></span>
+            <h2>Evidencias Fotográficas ({ticket.evidencias.length})</h2>
+          </div>
 
           {ticket.evidencias.length === 0 ? (
-            <p style="color: var(--text-muted); font-size: 0.9rem;">
-              Las fotos de la visita inicial y los avances diarios aparecerán aquí en cuanto el maestro las capture en sitio.
+            <p class="empty-muted">
+              Las fotos de la visita inicial y avances diarios aparecerán aquí en cuanto el maestro las capture en sitio.
             </p>
           ) : (
-            <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div class="evidence-list">
               {ticket.evidencias.map((ev) => (
-                <div
-                  style="background: var(--bg-card-elevated); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;"
-                >
-                  <img
-                    src={ev.fotoUrl}
-                    alt={ev.descripcion}
-                    style="width: 100%; max-height: 260px; object-fit: cover; display: block; background: #0b0d10;"
-                  />
-                  <div style="padding: 0.85rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                      <span
-                        class="p-badge"
-                        style="background: rgba(245, 158, 11, 0.15); color: var(--primary); font-size: 0.72rem;"
-                      >
+                <article class="evidence-item tactile-recessed">
+                  <button
+                    type="button"
+                    class="evidence-photo-btn"
+                    data-lightbox-src={ev.fotoUrl}
+                    data-lightbox-caption={ev.descripcion}
+                    aria-label={`Ampliar fotografía: ${ev.descripcion}`}
+                  >
+                    <img src={ev.fotoUrl} alt={ev.descripcion} loading="lazy" />
+                    <span class="zoom-badge">Ampliar</span>
+                  </button>
+                  <div class="evidence-meta">
+                    <div class="evidence-top">
+                      <span class="p-badge evidence-stage">
                         {ev.etapa === 'visita_relevamiento'
-                          ? '📍 Levantamiento en Cita'
+                          ? 'Levantamiento en Cita'
                           : ev.etapa === 'cierre_obra'
-                          ? '✅ Entrega Final (100%)'
-                          : `🔨 Avance de Obra (${ev.porcentajeAvance ?? 0}%)`}
+                          ? 'Entrega Final (100%)'
+                          : `Avance (${ev.porcentajeAvance ?? 0}%)`}
                       </span>
-                      <span style="font-size: 0.75rem; color: var(--text-muted);">
-                        {formatDate(ev.createdAt)}
-                      </span>
+                      <span class="evidence-date">{formatDate(ev.createdAt)}</span>
                     </div>
-                    <p style="font-size: 0.92rem;">{ev.descripcion}</p>
-                    <span style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
-                      Reportado por: {ev.autorNombre}
-                    </span>
+                    <p class="evidence-desc">{ev.descripcion}</p>
+                    <span class="evidence-author">Reportado por: {ev.autorNombre}</span>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           )}
         </section>
 
-        <!-- Control de Materiales a Comprar / Comprados -->
         <section class="p-card">
-          <h2 style="font-family: var(--font-heading); font-size: 1.2rem; margin-bottom: 0.85rem;">
-            🧱 Control de Materiales y Compras ({ticket.materiales.length})
-          </h2>
+          <div class="panel-title-row">
+            <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="brick" size={18} /></span>
+            <h2>Control de Materiales ({ticket.materiales.length})</h2>
+          </div>
 
           {ticket.materiales.length === 0 ? (
-            <p style="color: var(--text-muted); font-size: 0.9rem;">
-              Aún no se han registrado listas de materiales o comprobantes de compra para este proyecto.
+            <p class="empty-muted">
+              Aún no se han registrado listas de materiales o comprobantes de compra en este folio.
             </p>
           ) : (
-            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div class="materials-list">
               {ticket.materiales.map((mat) => (
-                <div
-                  style="background: var(--bg-card-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem;"
-                >
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                <article class="material-item tactile-recessed">
+                  <div class="material-top">
                     <div>
-                      <strong style="font-size: 0.96rem; display: block;">{mat.concepto}</strong>
-                      <span style="font-size: 0.84rem; color: var(--text-muted);">
+                      <strong class="material-name">{mat.concepto}</strong>
+                      <span class="material-sub">
                         Cantidad: <strong>{mat.cantidad}</strong> · Costo:{' '}
-                        <strong>{formatCurrency(mat.costoReal ?? mat.costoEstimado)}</strong>
+                        <strong class="tabular-nums">{formatCurrency(mat.costoReal ?? mat.costoEstimado)}</strong>
                       </span>
                     </div>
                     <span
-                      class="p-badge"
-                      style={
-                        mat.estado === 'pendiente_compra'
-                          ? 'background: rgba(245, 158, 11, 0.15); color: #f59e0b;'
-                          : 'background: rgba(16, 185, 129, 0.15); color: #10b981;'
-                      }
+                      class:list={[
+                        'p-badge mat-pill',
+                        mat.estado === 'pendiente_compra' ? 'mat-pending' : 'mat-ok',
+                      ]}
                     >
                       {mat.estado === 'pendiente_compra'
-                        ? '⏳ Por Comprar'
+                        ? 'Por comprar'
                         : mat.estado === 'comprado'
-                        ? '✓ Comprado'
-                        : '✓ En Obra'}
+                        ? 'Comprado'
+                        : 'En obra'}
                     </span>
                   </div>
-                  {mat.notas && (
-                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.35rem;">
-                      Nota: {mat.notas}
-                    </p>
-                  )}
+                  {mat.notas && <p class="material-notes">Nota: {mat.notas}</p>}
                   {mat.comprobanteUrl && (
-                    <details style="margin-top: 0.5rem;">
-                      <summary style="cursor: pointer; font-size: 0.8rem; color: var(--primary); font-weight: 600;">
-                        Ver Foto de Nota / Material
-                      </summary>
-                      <img
-                        src={mat.comprobanteUrl}
-                        alt={mat.concepto}
-                        style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; margin-top: 0.45rem;"
-                      />
+                    <details class="material-receipt">
+                      <summary>Ver foto de nota / material</summary>
+                      <img src={mat.comprobanteUrl} alt={`Comprobante de ${mat.concepto}`} loading="lazy" />
                     </details>
                   )}
-                </div>
+                </article>
               ))}
             </div>
           )}
         </section>
       </div>
+
+      <!-- Process Roadmap -->
+      <section class="p-card" aria-labelledby="roadmap-heading">
+        <div class="panel-title-row">
+          <span class="panel-icon tactile-recessed" aria-hidden="true"><Icon name="compass" size={18} /></span>
+          <div>
+            <h2 id="roadmap-heading">¿Cómo continúa tu proceso a partir de aquí?</h2>
+            <p class="roadmap-intro">
+              El maestro realiza la cotización técnica de mano de obra y materiales, y tú decides cuándo aprobar con tu firma digital.
+            </p>
+          </div>
+        </div>
+
+        <div class="process-roadmap">
+          {CLIENT_PROCESS_STEPS.map((step) => {
+            const isDone = step.stepNumber < meta.stepNumber;
+            const isCurrent = step.stepNumber === meta.stepNumber;
+            return (
+              <div class:list={['roadmap-item tactile-recessed', { done: isDone, current: isCurrent }]}>
+                <div class="roadmap-badge font-mono">{isDone ? '✓' : step.stepNumber}</div>
+                <div class="roadmap-body">
+                  <div class="roadmap-title-row">
+                    <strong>{step.title}</strong>
+                    {isCurrent && <span class="roadmap-pill current">Actual</span>}
+                    {isDone && <span class="roadmap-pill done">Completado</span>}
+                    {!isDone && !isCurrent && <span class="roadmap-pill upcoming">Siguiente</span>}
+                  </div>
+                  <p>{step.detail}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   )}
+
+  <!-- Accessible Evidence Lightbox Dialog -->
+  <dialog id="evidence-lightbox" class="lightbox-dialog" aria-labelledby="lightbox-caption">
+    <div class="lightbox-frame tactile-raised">
+      <div class="lightbox-top">
+        <p id="lightbox-caption" class="lightbox-caption"></p>
+        <button type="button" id="lightbox-close" class="p-btn p-btn-secondary lightbox-close-btn" aria-label="Cerrar vista ampliada">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+      <img id="lightbox-img" src="" alt="" class="lightbox-img" />
+    </div>
+  </dialog>
 </PlatformLayout>
 
+<script>
+  // Lightbox Modal
+  const lightbox = document.getElementById('evidence-lightbox') as HTMLDialogElement | null;
+  const lightboxImg = document.getElementById('lightbox-img') as HTMLImageElement | null;
+  const lightboxCaption = document.getElementById('lightbox-caption');
+  const lightboxClose = document.getElementById('lightbox-close');
+
+  document.querySelectorAll<HTMLButtonElement>('[data-lightbox-src]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!lightbox || !lightboxImg) return;
+      lightboxImg.src = btn.dataset.lightboxSrc || '';
+      lightboxImg.alt = btn.dataset.lightboxCaption || 'Evidencia de obra';
+      if (lightboxCaption) lightboxCaption.textContent = btn.dataset.lightboxCaption || 'Evidencia fotográfica';
+      lightbox.showModal();
+    });
+  });
+
+  lightboxClose?.addEventListener('click', () => lightbox?.close());
+  lightbox?.addEventListener('click', (e) => {
+    if (e.target === lightbox) lightbox.close();
+  });
+
+  // DPR-Scaled Smooth Client Signature Pad
+  const signForm = document.getElementById('cliente-sign-form') as HTMLFormElement | null;
+  const canvas = document.getElementById('cliente-signature-canvas') as HTMLCanvasElement | null;
+  const clearBtn = document.getElementById('clear-cliente-signature');
+  const signError = document.getElementById('sign-cliente-error');
+  const signSubmitBtn = document.getElementById('btn-submit-client-sign') as HTMLButtonElement | null;
+
+  if (canvas && signForm) {
+    const ctx = canvas.getContext('2d');
+    let hasSigned = false;
+    let drawing = false;
+
+    const initCanvas = () => {
+      if (!ctx) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = Math.max(rect.width || 460, 260);
+      const cssH = 160;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cssW, cssH);
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    };
+
+    initCanvas();
+
+    const getPos = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      };
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!ctx) return;
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      hasSigned = true;
+      if (signError) signError.hidden = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawing || !ctx) return;
+      const pos = getPos(e);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+    });
+
+    const stop = () => {
+      drawing = false;
+    };
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+
+    clearBtn?.addEventListener('click', () => {
+      hasSigned = false;
+      initCanvas();
+    });
+
+    signForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!hasSigned) {
+        if (signError) {
+          signError.textContent = 'Dibuja tu firma en el recuadro blanco antes de confirmar.';
+          signError.hidden = false;
+        }
+        (window as any).__ebmToast?.('Dibuja tu firma para autorizar la obra', 'error');
+        return;
+      }
+
+      if (signSubmitBtn) signSubmitBtn.disabled = true;
+      try {
+        const fd = new FormData(signForm);
+        const res = await fetch('/api/tickets/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'sign_cliente',
+            codigo: signForm.dataset.codigo,
+            firmaClienteNombre: fd.get('firmaClienteNombre'),
+            firmaClienteData: canvas.toDataURL('image/png'),
+            clientToken: new URLSearchParams(window.location.search).get('t') || '',
+            turnstileToken: fd.get('cf-turnstile-response') || '',
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          (window as any).__ebmToast?.('Acuerdo firmado correctamente', 'success');
+          window.location.reload();
+        } else {
+          if (signError) {
+            signError.textContent = data.error || 'No se pudo guardar tu firma.';
+            signError.hidden = false;
+          }
+          if (signSubmitBtn) signSubmitBtn.disabled = false;
+        }
+      } catch {
+        if (signError) {
+          signError.textContent = 'Error de conexión al guardar la firma.';
+          signError.hidden = false;
+        }
+        if (signSubmitBtn) signSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  // Phone Last-4 Verification
+  const verifyForm = document.getElementById('verify-cliente-form') as HTMLFormElement | null;
+  verifyForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(verifyForm);
+    const err = document.getElementById('verify-cliente-error');
+    if (err) err.hidden = true;
+
+    const res = await fetch('/api/tickets/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'verify_cliente_ticket',
+        codigo: verifyForm.dataset.codigo,
+        phoneLast4: fd.get('phoneLast4'),
+        turnstileToken: fd.get('cf-turnstile-response') || '',
+      }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      window.location.reload();
+    } else if (err) {
+      err.textContent = data.error || 'Los últimos 4 dígitos no coinciden.';
+      err.hidden = false;
+    }
+  });
+</script>
+
 <style>
+  .not-found-card,
+  .verify-card {
+    max-width: 520px;
+    margin: 2rem auto;
+  }
+
+  .not-found-card {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .not-found-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-text);
+  }
+
+  .not-found-card h2,
+  .verify-card h2 {
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .not-found-card p,
+  .verify-desc {
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    margin: 0;
+  }
+
+  .not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .verify-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-text);
+    margin-bottom: 0.3rem;
+  }
+
+  .verify-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .pin-input {
+    font-size: 1.55rem;
+    text-align: center;
+    letter-spacing: 0.35em;
+    font-weight: 800;
+    min-height: 54px;
+  }
+
+  .verify-submit {
+    width: 100%;
+  }
+
+  .inline-error {
+    background: var(--status-danger-bg);
+    border: 1px solid var(--status-danger-border);
+    color: var(--status-danger-fg);
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .passport-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  .passport-hero {
+    border-left: 5px solid var(--accent);
+  }
+
+  .passport-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .folio-foil {
+    padding: 0.3rem 0.75rem;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--accent-text);
+  }
+
+  .status-chip {
+    font-size: 0.82rem;
+  }
+
+  .passport-title {
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .passport-desc {
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    margin-top: 0.25rem;
+  }
+
   .client-stepper {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-    gap: 0.45rem;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 0.5rem;
   }
 
   .c-step {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.45rem 0.65rem;
-    background: #0b0d10;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 0.78rem;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 600;
     color: var(--text-muted);
   }
 
   .c-step-num {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    background: var(--bg-card-elevated);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
+    background: var(--surface-raised-solid);
+    border: 1px solid var(--border-subtle);
     flex-shrink: 0;
   }
 
   .c-step.done {
-    border-color: rgba(16, 185, 129, 0.4);
-    color: #10b981;
+    border-color: var(--status-success-border);
+    color: var(--status-success-fg);
   }
 
   .c-step.done .c-step-num {
-    background: #10b981;
-    color: #052e16;
+    background: var(--status-success-bg);
+    border-color: var(--status-success-border);
+    color: var(--status-success-fg);
   }
 
   .c-step.current {
-    border-color: var(--primary);
-    background: rgba(245, 158, 11, 0.14);
-    color: var(--text-main);
-    font-weight: 700;
+    border-color: var(--accent);
+    color: var(--text-primary);
+    font-weight: 800;
   }
 
   .c-step.current .c-step-num {
-    background: var(--primary);
-    color: #0b0d10;
+    background: var(--accent-gradient);
+    color: var(--accent-ink);
+    border-color: var(--accent-border);
   }
+
+  .passport-gauge-wrap {
+    margin-top: 1.15rem;
+    padding-top: 1rem;
+  }
+
+  .gauge-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.86rem;
+    margin-bottom: 0.45rem;
+    color: var(--text-secondary);
+  }
+
+  .gauge-label-row strong {
+    color: var(--status-success-fg);
+  }
+
+  .panel-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .panel-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-text);
+    flex-shrink: 0;
+  }
+
+  .info-panel h2,
+  .agreement-card h2,
+  .panel-title-row h2 {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .req-body {
+    padding: 0.95rem 1.05rem;
+    color: var(--text-primary);
+    font-size: 0.94rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .meta-kv-list {
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.86rem;
+    color: var(--text-secondary);
+  }
+
+  .meta-kv-list div {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .meta-kv-list svg {
+    color: var(--accent-text);
+  }
+
+  .maestro-assigned,
+  .maestro-pending {
+    padding: 0.95rem 1.05rem;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .maestro-pending {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .maestro-pending p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+  }
+
+  .maestro-row {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .maestro-label {
+    color: var(--text-muted);
+  }
+
+  .maestro-name {
+    color: var(--accent-text);
+  }
+
+  .agreement-card {
+    border-color: var(--accent-soft-border);
+  }
+
+  .agreement-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-text);
+    margin-bottom: 0.25rem;
+  }
+
+  .agreement-sub {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+
+  .budget-sheet {
+    padding: 1.15rem;
+    margin-bottom: 1.15rem;
+  }
+
+  .budget-scope {
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+  }
+
+  .budget-numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.9rem;
+    padding-top: 0.9rem;
+  }
+
+  .budget-kicker {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 0.2rem;
+  }
+
+  .budget-numbers strong {
+    font-size: 1.18rem;
+    color: var(--text-primary);
+  }
+
+  .total-amount {
+    color: var(--accent-text) !important;
+    font-size: 1.32rem !important;
+  }
+
+  .sig-box {
+    padding: 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .sig-img {
+    width: 100%;
+    height: 112px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    margin-bottom: 0.45rem;
+  }
+
+  .sig-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--status-success-fg);
+    margin: 0;
+  }
+
+  .sha-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.45rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
+    border: 1px solid var(--status-success-border);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .sig-pending,
+  .empty-muted {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .sign-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sig-pad-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.4rem;
+    padding: 0 0.25rem;
+    font-size: 0.76rem;
+    color: #475569;
+  }
+
+  .sig-clear-btn {
+    background: #e2e8f0;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 32px;
+  }
+
+  .sign-submit-btn {
+    width: 100%;
+  }
+
+  .evidence-list,
+  .materials-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .evidence-item {
+    overflow: hidden;
+  }
+
+  .evidence-photo-btn {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: zoom-in;
+  }
+
+  .evidence-photo-btn img {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .zoom-badge {
+    position: absolute;
+    bottom: 0.6rem;
+    right: 0.6rem;
+    background: rgba(11, 14, 19, 0.82);
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+  }
+
+  .evidence-meta {
+    padding: 0.85rem 0.95rem;
+  }
+
+  .evidence-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+  }
+
+  .evidence-stage {
+    background: var(--accent-soft-bg);
+    color: var(--accent-text);
+    font-size: 0.74rem;
+  }
+
+  .evidence-date,
+  .evidence-author {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .evidence-desc {
+    font-size: 0.92rem;
+    color: var(--text-primary);
+    margin: 0 0 0.25rem;
+  }
+
+  .material-item {
+    padding: 0.9rem 1rem;
+  }
+
+  .material-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .material-name {
+    display: block;
+    font-size: 0.96rem;
+    color: var(--text-primary);
+  }
+
+  .material-sub {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .mat-pending {
+    background: var(--status-warning-bg);
+    color: var(--status-warning-fg);
+    border: 1px solid var(--status-warning-border);
+  }
+
+  .mat-ok {
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
+    border: 1px solid var(--status-success-border);
+  }
+
+  .material-notes {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin: 0.4rem 0 0;
+  }
+
+  .material-receipt {
+    margin-top: 0.5rem;
+  }
+
+  .material-receipt summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent-text);
+  }
+
+  .material-receipt img {
+    width: 100%;
+    max-height: 210px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-top: 0.5rem;
+  }
+
+  .roadmap-intro {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+
   .process-roadmap {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
     gap: 0.85rem;
   }
 
@@ -626,24 +1318,15 @@ const CLIENT_PROCESS_STEPS = [
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
-    padding: 0.9rem;
-    border-radius: 10px;
-    background: var(--bg-card-elevated);
-    border: 1px solid var(--border);
-    opacity: 0.85;
+    padding: 0.95rem;
   }
 
   .roadmap-item.done {
-    border-color: rgba(16, 185, 129, 0.35);
-    background: rgba(16, 185, 129, 0.06);
-    opacity: 0.92;
+    border-color: var(--status-success-border);
   }
 
   .roadmap-item.current {
-    border-color: var(--primary);
-    background: rgba(245, 158, 11, 0.1);
-    opacity: 1;
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    border-color: var(--accent);
   }
 
   .roadmap-badge {
@@ -654,23 +1337,22 @@ const CLIENT_PROCESS_STEPS = [
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     flex-shrink: 0;
-    background: #0b0d10;
-    color: var(--text-muted);
-    border: 1px solid var(--border);
+    background: var(--surface-raised-solid);
+    border: 1px solid var(--border-subtle);
   }
 
   .roadmap-item.done .roadmap-badge {
-    background: var(--success);
-    color: #0b0d10;
-    border-color: var(--success);
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
+    border-color: var(--status-success-border);
   }
 
   .roadmap-item.current .roadmap-badge {
-    background: var(--primary);
-    color: #0b0d10;
-    border-color: var(--primary);
+    background: var(--accent-gradient);
+    color: var(--accent-ink);
+    border-color: var(--accent-border);
   }
 
   .roadmap-body {
@@ -684,153 +1366,88 @@ const CLIENT_PROCESS_STEPS = [
     justify-content: space-between;
     gap: 0.4rem;
     flex-wrap: wrap;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.25rem;
   }
 
   .roadmap-title-row strong {
     font-size: 0.9rem;
-    color: var(--text-main);
+    color: var(--text-primary);
   }
 
   .roadmap-body p {
     font-size: 0.82rem;
     color: var(--text-muted);
-    line-height: 1.45;
     margin: 0;
   }
 
   .roadmap-pill {
     font-size: 0.7rem;
     font-weight: 700;
-    padding: 0.12rem 0.45rem;
+    padding: 0.14rem 0.5rem;
     border-radius: 999px;
-    white-space: nowrap;
   }
 
   .roadmap-pill.current {
-    background: rgba(245, 158, 11, 0.2);
-    color: var(--primary);
+    background: var(--accent-soft-bg);
+    color: var(--accent-text);
   }
 
   .roadmap-pill.done {
-    background: rgba(16, 185, 129, 0.16);
-    color: var(--success);
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
   }
 
   .roadmap-pill.upcoming {
-    background: rgba(148, 163, 184, 0.12);
+    background: var(--surface-raised-solid);
     color: var(--text-muted);
   }
+
+  /* Lightbox Dialog */
+  .lightbox-dialog {
+    border: none;
+    background: transparent;
+    max-width: min(92vw, 900px);
+    width: 100%;
+    margin: auto;
+    padding: 0;
+  }
+
+  .lightbox-dialog::backdrop {
+    background: rgba(5, 7, 10, 0.82);
+    backdrop-filter: blur(6px);
+  }
+
+  .lightbox-frame {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .lightbox-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .lightbox-caption {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .lightbox-close-btn {
+    min-height: 40px;
+    padding: 0.4rem 0.7rem;
+  }
+
+  .lightbox-img {
+    width: 100%;
+    max-height: 75vh;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    background: #07090d;
+  }
 </style>
-
-<script>
-  const signForm = document.getElementById('cliente-sign-form') as HTMLFormElement | null;
-  const canvas = document.getElementById('cliente-signature-canvas') as HTMLCanvasElement | null;
-  const clearBtn = document.getElementById('clear-cliente-signature');
-
-  if (canvas && signForm) {
-    const ctx = canvas.getContext('2d');
-    let hasSigned = false;
-    let drawing = false;
-
-    if (ctx) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      const getPos = (e: PointerEvent) => {
-        const rect = canvas.getBoundingClientRect();
-        return {
-          x: (e.clientX - rect.left) * (canvas.width / rect.width),
-          y: (e.clientY - rect.top) * (canvas.height / rect.height),
-        };
-      };
-
-      canvas.addEventListener('pointerdown', (e) => {
-        drawing = true;
-        hasSigned = true;
-        const pos = getPos(e);
-        ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
-      });
-
-      canvas.addEventListener('pointermove', (e) => {
-        if (!drawing) return;
-        const pos = getPos(e);
-        ctx.lineTo(pos.x, pos.y);
-        ctx.stroke();
-      });
-
-      const stop = () => {
-        drawing = false;
-      };
-      canvas.addEventListener('pointerup', stop);
-      canvas.addEventListener('pointerleave', stop);
-
-      clearBtn?.addEventListener('click', () => {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        hasSigned = false;
-      });
-    }
-
-    signForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!hasSigned) {
-        alert('Por favor dibuje su firma en el recuadro blanco para confirmar el presupuesto.');
-        return;
-      }
-
-      const fd = new FormData(signForm);
-      const res = await fetch('/api/tickets/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'sign_cliente',
-          codigo: signForm.dataset.codigo,
-          firmaClienteNombre: fd.get('firmaClienteNombre'),
-          firmaClienteData: canvas.toDataURL('image/png'),
-          clientToken: new URLSearchParams(window.location.search).get('t') || '',
-          turnstileToken: fd.get('cf-turnstile-response') || '',
-        }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        window.location.reload();
-      } else {
-        alert(data.error || 'No se pudo guardar su firma.');
-      }
-    });
-  }
-
-  const verifyForm = document.getElementById('verify-cliente-form') as HTMLFormElement | null;
-  if (verifyForm) {
-    verifyForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(verifyForm);
-      const res = await fetch('/api/tickets/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'verify_cliente_ticket',
-          codigo: verifyForm.dataset.codigo,
-          phoneLast4: fd.get('phoneLast4'),
-          turnstileToken: fd.get('cf-turnstile-response') || '',
-        }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        window.location.reload();
-      } else {
-        const err = document.getElementById('verify-cliente-error');
-        if (err) {
-          err.textContent = data.error || 'No se pudo verificar el teléfono.';
-          err.style.display = 'block';
-        }
-      }
-    });
-  }
-</script>

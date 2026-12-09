@@ -1,6 +1,6 @@
 ---
 interface Props {
-  variant?: 'default' | 'elevated' | 'interactive';
+  variant?: 'default' | 'elevated' | 'interactive' | 'recessed';
   padding?: 'sm' | 'md' | 'lg';
   class?: string;
 }
@@ -14,40 +14,44 @@ const { variant = 'default', padding = 'md', class: className = '' } = Astro.pro
 
 <style>
   .ebm-card {
-    background: var(--glass-bg-card, rgba(19, 23, 30, 0.75));
-    backdrop-filter: var(--glass-blur, blur(16px));
-    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-    border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
-    border-radius: var(--radius-md, 12px);
-    color: var(--text-dark, #f1f5f9);
+    background: var(--surface-raised);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-raised);
+    border-radius: var(--radius-md, 16px);
+    color: var(--text-primary);
+  }
+
+  .ebm-card--recessed {
+    background: var(--surface-recessed);
+    box-shadow: var(--shadow-recessed);
+    border-radius: var(--radius-sm, 10px);
   }
 
   .ebm-card--elevated {
-    box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.5);
+    border-color: var(--border-strong);
   }
 
   .ebm-card--interactive {
     transition:
-      transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-      border-color var(--duration-fast, 200ms) ease,
-      box-shadow var(--duration-fast, 200ms) ease;
+      transform var(--duration-fast, 150ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+      border-color var(--duration-fast, 150ms) ease,
+      box-shadow var(--duration-fast, 150ms) ease;
   }
 
   .ebm-card--interactive:hover {
     transform: translateY(-2px);
-    border-color: rgba(245, 158, 11, 0.4);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    border-color: var(--accent-soft-border);
   }
 
   .ebm-card--pad-sm {
-    padding: 0.9rem 1rem;
+    padding: 0.95rem 1.05rem;
   }
 
   .ebm-card--pad-md {
-    padding: 1.35rem 1.5rem;
+    padding: 1.4rem 1.55rem;
   }
 
   .ebm-card--pad-lg {
-    padding: 1.85rem 2rem;
+    padding: 1.9rem 2rem;
   }
 </style>

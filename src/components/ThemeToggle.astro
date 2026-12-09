@@ -1,0 +1,139 @@
+---
+import Icon from './ui/Icon.astro';
+---
+
+<button
+  type="button"
+  class="theme-switch"
+  data-theme-toggle
+  aria-label="Cambiar entre modo claro Piedra Caliza y modo nocturno Latón"
+  aria-pressed="false"
+  title="Cambiar tema (Caliza / Nocturno)"
+>
+  <span class="theme-switch__track">
+    <span class="theme-switch__thumb" aria-hidden="true">
+      <span class="theme-switch__icon theme-switch__icon--dark">
+        <Icon name="moon" size={14} />
+      </span>
+      <span class="theme-switch__icon theme-switch__icon--light">
+        <Icon name="sun" size={14} />
+      </span>
+    </span>
+    <span class="theme-switch__label" data-theme-label>Nocturno</span>
+  </span>
+</button>
+
+<script>
+  function syncThemeUI() {
+    const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', current === 'light' ? 'true' : 'false');
+      const label = btn.querySelector('[data-theme-label]');
+      if (label) label.textContent = current === 'light' ? 'Caliza' : 'Nocturno';
+    });
+  }
+
+  function applyTheme(next: 'dark' | 'light') {
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem('ebm-theme', next);
+    } catch {
+      /* ignore storage errors */
+    }
+    syncThemeUI();
+    window.dispatchEvent(new CustomEvent('ebm:themechange', { detail: { theme: next } }));
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    syncThemeUI();
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
+      const prev = (btn as any)._themeHandler;
+      if (prev) btn.removeEventListener('click', prev);
+      const handler = () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+        applyTheme(current === 'light' ? 'dark' : 'light');
+      };
+      (btn as any)._themeHandler = handler;
+      btn.addEventListener('click', handler);
+    });
+  });
+
+  document.addEventListener('astro:after-swap', () => {
+    try {
+      const saved = localStorage.getItem('ebm-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    } catch {
+      /* ignore */
+    }
+    syncThemeUI();
+  });
+</script>
+
+<style>
+  .theme-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    min-height: 44px;
+    border-radius: var(--radius-pill);
+  }
+
+  .theme-switch__track {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.28rem 0.7rem 0.28rem 0.3rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-recessed);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-recessed);
+    transition: border-color var(--duration-fast) ease;
+  }
+
+  .theme-switch:hover .theme-switch__track {
+    border-color: var(--accent);
+  }
+
+  .theme-switch__thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-gradient);
+    color: var(--accent-ink);
+    border: 1px solid var(--accent-border);
+    box-shadow: var(--shadow-button-primary);
+    transition: transform var(--duration-fast) var(--ease-press);
+  }
+
+  .theme-switch:active .theme-switch__thumb {
+    transform: scale(0.92);
+  }
+
+  .theme-switch__icon--light {
+    display: none;
+  }
+
+  :global([data-theme='light']) .theme-switch__icon--dark {
+    display: none;
+  }
+
+  :global([data-theme='light']) .theme-switch__icon--light {
+    display: inline-flex;
+  }
+
+  .theme-switch__label {
+    font-family: var(--font-heading);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+  }
+</style>

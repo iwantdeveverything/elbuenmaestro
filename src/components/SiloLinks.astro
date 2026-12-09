@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import { getSiloLinks } from '../utils/siloLinking';
 import type { SiloPageEntry } from '../utils/siloLinking';
+import Icon from './ui/Icon.astro';
 
 interface Props {
   page: SiloPageEntry;
@@ -15,20 +16,25 @@ const siloResult = getSiloLinks(page, allPages);
 ---
 
 {siloResult.type === 'home' && siloResult.hubs && siloResult.hubs.length > 0 && (
-  <nav class="silo-nav" aria-label="Enlaces de navegación del silo">
+  <nav class="silo-nav tactile-raised" aria-label="Especialidades de albañilería en Cancún">
     <div class="silo-header">
       <h2>Especialidades de Albañilería en Cancún</h2>
-      <p>Explore nuestros servicios especializados de construcción y acabados.</p>
+      <p>Explora nuestros servicios principales y cobertura por colonia y residencial.</p>
     </div>
     <ul class="silo-grid">
       {siloResult.hubs.map((hub) => (
         <li>
-          <a href={hub.url} class="silo-card-link">
-            <span class="silo-card-icon">🏗️</span>
-            <div class="silo-card-content">
+          <a href={hub.url} class="silo-card-link tactile-recessed">
+            <span class="silo-card-icon" aria-hidden="true">
+              <Icon name="brick" size={20} />
+            </span>
+            <span class="silo-card-content">
               <span class="silo-link-text">{hub.text}</span>
-              <span class="silo-link-desc">Ver coberturas y detalles del servicio</span>
-            </div>
+              <span class="silo-link-desc">Ver cobertura por zona y detalles técnicos</span>
+            </span>
+            <span class="silo-card-arrow" aria-hidden="true">
+              <Icon name="arrow-right" size={16} />
+            </span>
           </a>
         </li>
       ))}
@@ -37,16 +43,18 @@ const siloResult = getSiloLinks(page, allPages);
 )}
 
 {siloResult.type === 'hub' && siloResult.spokes && siloResult.spokes.length > 0 && (
-  <nav class="silo-nav" aria-label="Enlaces de navegación local">
+  <nav class="silo-nav tactile-raised" aria-label="Cobertura local en Cancún">
     <div class="silo-header">
       <h2>Cobertura Local en Cancún</h2>
-      <p>Ofrecemos servicios de albañilería profesional en múltiples zonas y colonias.</p>
+      <p>Cuadrillas disponibles para visita técnica en todas estas zonas y supermanzanas.</p>
     </div>
     <ul class="silo-list">
       {siloResult.spokes.map((spoke) => (
         <li>
-          <a href={spoke.url} class="silo-pill-link">
-            <span class="silo-pill-icon">📍</span>
+          <a href={spoke.url} class="silo-pill-link tactile-recessed">
+            <span class="silo-pill-icon" aria-hidden="true">
+              <Icon name="pin" size={15} />
+            </span>
             <span class="silo-pill-text">{spoke.text}</span>
           </a>
         </li>
@@ -56,39 +64,41 @@ const siloResult = getSiloLinks(page, allPages);
 )}
 
 {siloResult.type === 'spoke' && (
-  <nav class="silo-nav" aria-label="Enlaces de navegación interna y relacionados">
+  <nav class="silo-nav tactile-raised" aria-label="Enlaces de navegación interna y relacionados">
     <div class="silo-spoke-container">
-      {/* Upward Link to Hub & Home Link */}
       <div class="silo-spoke-main-links">
         {siloResult.parentHub && (
-          <a href={siloResult.parentHub.url} class="silo-action-link primary-action">
-            <span class="action-icon">📂</span>
-            <div class="action-text-wrapper">
+          <a href={siloResult.parentHub.url} class="silo-action-link tactile-recessed primary-action">
+            <span class="action-icon" aria-hidden="true">
+              <Icon name="brick" size={22} />
+            </span>
+            <span class="action-text-wrapper">
               <span class="action-label">Servicio Principal</span>
               <span class="action-title">{siloResult.parentHub.text}</span>
-            </div>
+            </span>
           </a>
         )}
         {siloResult.home && (
-          <a href={siloResult.home.url} class="silo-action-link secondary-action">
-            <span class="action-icon">🏠</span>
-            <div class="action-text-wrapper">
-              <span class="action-label">Página de Inicio</span>
+          <a href={siloResult.home.url} class="silo-action-link tactile-recessed secondary-action">
+            <span class="action-icon" aria-hidden="true">
+              <Icon name="plumb" size={22} />
+            </span>
+            <span class="action-text-wrapper">
+              <span class="action-label">Página Principal</span>
               <span class="action-title">{siloResult.home.text}</span>
-            </div>
+            </span>
           </a>
         )}
       </div>
 
-      {/* Lateral / Related Links */}
       {siloResult.laterals && siloResult.laterals.length > 0 && (
         <div class="silo-laterals-section">
           <h3>Otras Zonas y Servicios Relacionados</h3>
           <ul class="silo-laterals-list">
             {siloResult.laterals.map((lateral) => (
               <li>
-                <a href={lateral.url} class="silo-lateral-link">
-                  <span class="lateral-icon">🔗</span>
+                <a href={lateral.url} class="silo-lateral-link tactile-recessed">
+                  <Icon name="compass" size={15} />
                   <span class="lateral-text">{lateral.text}</span>
                 </a>
               </li>
@@ -102,39 +112,31 @@ const siloResult = getSiloLinks(page, allPages);
 
 <style>
   .silo-nav {
-    padding: 2.5rem 1.5rem;
-    background-color: var(--glass-bg-card, rgba(19, 23, 30, 0.75));
-    backdrop-filter: var(--glass-blur, blur(16px));
-    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-    border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
-    border-radius: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-    margin-top: 1rem;
+    padding: 2rem 1.5rem;
   }
 
   .silo-header {
-    margin-bottom: 2rem;
+    margin-bottom: 1.65rem;
     text-align: center;
   }
 
   .silo-header h2 {
     font-family: var(--font-heading);
-    font-size: var(--font-size-h2, 1.75rem);
-    font-weight: 700;
-    color: var(--text-dark);
-    margin-bottom: 0.5rem;
+    font-size: var(--font-size-h2);
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 0.45rem;
   }
 
   .silo-header p {
     color: var(--text-muted);
-    font-size: var(--font-size-body, 0.95rem);
+    font-size: 0.95rem;
   }
 
-  /* Grid layout for Hub links on Homepage */
   .silo-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 1.25rem;
+    gap: 1rem;
     list-style: none;
     padding: 0;
   }
@@ -147,72 +149,68 @@ const siloResult = getSiloLinks(page, allPages);
 
   .silo-card-link {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 1rem;
-    padding: 1.25rem;
-    background-color: rgba(255, 255, 255, 0.02);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 12px;
+    padding: 1.15rem 1.25rem;
     text-decoration: none;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                border-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                box-shadow var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+    transition: transform var(--duration-fast) var(--ease-press), border-color var(--duration-fast) ease;
   }
 
   .silo-card-link:hover {
-    background-color: rgba(245, 158, 11, 0.06);
-    border-color: rgba(245, 158, 11, 0.35);
-    transform: translateY(-3px) scale(1.01);
-    box-shadow: 0 8px 24px rgba(245, 158, 11, 0.12);
+    transform: translateY(-2px);
+    border-color: var(--accent);
   }
 
   .silo-card-icon {
-    font-size: 1.75rem;
-    background-color: rgba(245, 158, 11, 0.1);
-    padding: 0.5rem;
-    border-radius: 8px;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
-  }
-
-  .silo-card-link:hover .silo-card-icon {
-    background-color: rgba(245, 158, 11, 0.2);
-    transform: scale(1.1) rotate(-3deg);
+    background: var(--accent-soft-bg);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-soft-border);
+    flex-shrink: 0;
   }
 
   .silo-card-content {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.2rem;
+    flex: 1;
   }
 
   .silo-link-text {
-    color: var(--text-dark);
-    font-weight: 600;
-    font-size: 1.1rem;
-    transition: color 0.2s ease;
+    color: var(--text-primary);
+    font-family: var(--font-heading);
+    font-weight: 800;
+    font-size: 1.04rem;
   }
 
   .silo-card-link:hover .silo-link-text {
-    color: var(--primary);
+    color: var(--accent-text);
   }
 
   .silo-link-desc {
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.84rem;
   }
 
-  /* List layout for Spokes on Hub page */
+  .silo-card-arrow {
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .silo-card-link:hover .silo-card-arrow {
+    color: var(--accent-text);
+    transform: translateX(2px);
+  }
+
   .silo-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.85rem;
     list-style: none;
     padding: 0;
   }
@@ -220,52 +218,38 @@ const siloResult = getSiloLinks(page, allPages);
   .silo-pill-link {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 1.1rem;
-    background-color: rgba(255, 255, 255, 0.02);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 30px;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius-pill);
     text-decoration: none;
-    color: var(--text-dark);
-    font-weight: 500;
-    font-size: 0.95rem;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                border-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                box-shadow var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+    color: var(--text-primary);
+    font-weight: 600;
+    font-size: 0.92rem;
+    transition: transform var(--duration-fast) var(--ease-press), border-color var(--duration-fast) ease, color var(--duration-fast) ease;
   }
 
   .silo-pill-link:hover {
-    background-color: rgba(245, 158, 11, 0.1);
-    border-color: rgba(245, 158, 11, 0.35);
-    color: var(--primary);
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.15);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    transform: translateY(-1px);
   }
 
   .silo-pill-icon {
-    font-size: 1.1rem;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+    color: var(--accent-text);
+    display: inline-flex;
   }
 
-  .silo-pill-link:hover .silo-pill-icon {
-    transform: scale(1.2);
-  }
-
-  /* Spoke/Location layout linking back and lateral */
   .silo-spoke-container {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 1.75rem;
   }
 
   .silo-spoke-main-links {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 1.25rem;
+    gap: 1rem;
   }
 
   @media (min-width: 768px) {
@@ -277,50 +261,28 @@ const siloResult = getSiloLinks(page, allPages);
   .silo-action-link {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
-    padding: 1.25rem;
-    border-radius: 12px;
+    gap: 1rem;
+    padding: 1.15rem;
     text-decoration: none;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                border-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                box-shadow var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+    transition: transform var(--duration-fast) var(--ease-press), border-color var(--duration-fast) ease;
   }
 
-  .primary-action {
-    background-color: rgba(245, 158, 11, 0.05);
-    border: 1px solid rgba(245, 158, 11, 0.2);
-  }
-
-  .primary-action:hover {
-    background-color: rgba(245, 158, 11, 0.12);
-    border-color: var(--primary);
-    transform: translateY(-3px) scale(1.01);
-    box-shadow: 0 8px 24px rgba(245, 158, 11, 0.15);
-  }
-
-  .secondary-action {
-    background-color: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  .secondary-action:hover {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-color: var(--text-muted);
-    transform: translateY(-3px) scale(1.01);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  .silo-action-link:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
   }
 
   .action-icon {
-    font-size: 2rem;
-    opacity: 0.9;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
-  }
-
-  .silo-action-link:hover .action-icon {
-    transform: scale(1.15);
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft-bg);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-soft-border);
+    flex-shrink: 0;
   }
 
   .action-text-wrapper {
@@ -330,7 +292,7 @@ const siloResult = getSiloLinks(page, allPages);
   }
 
   .action-label {
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -338,33 +300,29 @@ const siloResult = getSiloLinks(page, allPages);
   }
 
   .action-title {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    transition: color 0.2s ease;
-  }
-
-  .primary-action:hover .action-title {
-    color: var(--primary);
+    font-family: var(--font-heading);
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--text-primary);
   }
 
   .silo-laterals-section {
-    border-top: 1px solid var(--border-color);
-    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 1.35rem;
   }
 
   .silo-laterals-section h3 {
     font-family: var(--font-heading);
-    font-size: 1.15rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    margin-bottom: 1.25rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
   }
 
   .silo-laterals-list {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 0.8rem;
     list-style: none;
     padding: 0;
   }
@@ -378,29 +336,23 @@ const siloResult = getSiloLinks(page, allPages);
   .silo-lateral-link {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 1.1rem;
-    background-color: rgba(255, 255, 255, 0.01);
-    border: 1px solid rgba(255, 255, 255, 0.04);
-    border-radius: 8px;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.75rem 1rem;
     text-decoration: none;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     font-size: 0.9rem;
-    font-weight: 500;
-    transition: transform var(--duration-fast, 200ms) var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                background-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                border-color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1)),
-                color var(--duration-fast, 200ms) var(--ease-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+    font-weight: 600;
+    transition: transform var(--duration-fast) var(--ease-press), border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+  }
+
+  .silo-lateral-link svg {
+    color: var(--accent-text);
   }
 
   .silo-lateral-link:hover {
-    background-color: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: var(--primary);
-    transform: translateX(4px) translateY(-1px);
-  }
-
-  .lateral-icon {
-    font-size: 0.95rem;
+    border-color: var(--accent);
+    color: var(--accent-text);
+    transform: translateX(3px);
   }
 </style>

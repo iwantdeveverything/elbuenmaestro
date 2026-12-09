@@ -2,7 +2,9 @@
 import { ClientRouter } from 'astro:transitions';
 import CookieBanner from '../components/CookieBanner.astro';
 import GoogleReviewBadge from '../components/GoogleReviewBadge.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
 import WhatsAppFloating from '../components/WhatsAppFloating.astro';
+import Icon from '../components/ui/Icon.astro';
 import { HUBS, PHONE_DISPLAY, PHONE_SCHEMA, SAME_AS_URLS, SITE_URL, getWhatsAppUrl } from '../config/site';
 import googleReviewsData from '../data/googleReviews.json';
 import '../styles/tokens.css';
@@ -18,6 +20,10 @@ interface Props {
   parentHub?: string;
   landmarks?: string[];
   neighborhoodContext?: string;
+  canonicalPath?: string;
+  ogImage?: string;
+  hideSidebar?: boolean;
+  hideReviewsBadge?: boolean;
 }
 
 const {
@@ -29,21 +35,25 @@ const {
   locationName,
   parentHub,
   landmarks = [],
-  neighborhoodContext
+  neighborhoodContext,
+  canonicalPath,
+  ogImage,
+  hideSidebar = false,
+  hideReviewsBadge = false,
 } = Astro.props;
 
 const SITE = SITE_URL.replace(/\/+$/, '');
-const OG_IMAGE = `${SITE}/og-image.png`;
+const OG_IMAGE = ogImage || `${SITE}/og-image.png`;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE);
+const canonicalURL = new URL(canonicalPath || Astro.url.pathname, Astro.site || SITE);
 
 // Breadcrumb trail
-const isHome = type === 'hub' && !parentHub && !locationName;
+const isHome = type === 'hub' && !parentHub && !locationName && Astro.url.pathname === '/';
 const breadcrumbs = (() => {
   const crumbs: { name: string; url: string }[] = [{ name: 'Inicio', url: '/' }];
   if (isHome) return crumbs;
   if (parentHub) {
-    const hub = HUBS.find(h => h.slug === parentHub);
+    const hub = HUBS.find((h) => h.slug === parentHub);
     if (hub) crumbs.push({ name: hub.label, url: `/${hub.slug}` });
     crumbs.push({ name: locationName || h1, url: Astro.url.pathname });
   } else if (type === 'hub') {
@@ -55,101 +65,130 @@ const breadcrumbs = (() => {
 // @graph JSON-LD schema
 const schemaGraph: object[] = [
   {
-    "@type": "LocalBusiness",
-    "@id": `${SITE}/#business`,
-    "name": "El Buen Maestro",
-    "description": "Servicios profesionales de albañilería en Cancún: construcción de bardas, pisos, remodelaciones y reparación de grietas.",
-    "url": SITE,
-    "telephone": PHONE_SCHEMA,
-    "image": OG_IMAGE,
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "",
-      "addressLocality": "Cancún",
-      "addressRegion": "Quintana Roo",
-      "postalCode": "77500",
-      "addressCountry": "MX"
+    '@type': 'LocalBusiness',
+    '@id': `${SITE}/#business`,
+    name: 'El Buen Maestro',
+    description:
+      'Servicios profesionales de albañilería en Cancún: construcción de bardas, pisos, remodelaciones y reparación de grietas.',
+    url: SITE,
+    telephone: PHONE_SCHEMA,
+    image: OG_IMAGE,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: '',
+      addressLocality: 'Cancún',
+      addressRegion: 'Quintana Roo',
+      postalCode: '77500',
+      addressCountry: 'MX',
     },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": "21.1619",
-      "longitude": "-86.8515"
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: '21.1619',
+      longitude: '-86.8515',
     },
-    "areaServed": {
-      "@type": "AdministrativeArea",
-      "name": "Cancún, Quintana Roo"
+    areaServed: {
+      '@type': 'AdministrativeArea',
+      name: 'Cancún, Quintana Roo',
     },
-    "priceRange": "$$",
-    "openingHours": "Mo-Sa 07:00-19:00",
-    "sameAs": [...SAME_AS_URLS],
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": googleReviewsData.overallRating,
-      "reviewCount": googleReviewsData.totalReviews,
-      "bestRating": 5,
-      "worstRating": 1
+    priceRange: '$$',
+    openingHours: 'Mo-Sa 07:00-19:00',
+    sameAs: [...SAME_AS_URLS],
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: googleReviewsData.overallRating,
+      reviewCount: googleReviewsData.totalReviews,
+      bestRating: 5,
+      worstRating: 1,
     },
-    "review": googleReviewsData.reviews.map((rev) => ({
-      "@type": "Review",
-      "author": {
-        "@type": "Person",
-        "name": rev.authorName || rev.author
+    review: googleReviewsData.reviews.map((rev) => ({
+      '@type': 'Review',
+      author: {
+        '@type': 'Person',
+        name: rev.authorName || rev.author,
       },
-      "datePublished": rev.date || "2026-07-01",
-      "reviewRating": {
-        "@type": "Rating",
-        "ratingValue": rev.rating,
-        "bestRating": 5,
-        "worstRating": 1
+      datePublished: rev.date || '2026-07-01',
+      reviewRating: {
+        '@type': 'Rating',
+        ratingValue: rev.rating,
+        bestRating: 5,
+        worstRating: 1,
       },
-      "reviewBody": rev.text
-    }))
+      reviewBody: rev.text,
+    })),
   },
   {
-    "@type": "WebSite",
-    "@id": `${SITE}/#website`,
-    "url": SITE,
-    "name": "El Buen Maestro",
-    "description": "Albañiles en Cancún — construcción de bardas, pisos, remodelaciones y reparaciones estructurales.",
-    "publisher": { "@id": `${SITE}/#business` },
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": { "@type": "EntryPoint", "urlTemplate": `${SITE}/?s={search_term_string}` },
-      "query-input": "required name=search_term_string"
-    }
-  },
-  ...(!isHome && breadcrumbs.length > 1 ? [{
-    "@type": "BreadcrumbList",
-    "itemListElement": breadcrumbs.map((crumb, i) => ({
-      "@type": "ListItem",
-      "position": i + 1,
-      "name": crumb.name,
-      "item": new URL(crumb.url, canonicalURL).toString()
-    }))
-  }] : []),
-  ...(service && service !== 'general' ? [{
-    "@type": "Service",
-    "serviceType": h1,
-    "provider": { "@id": `${SITE}/#business` },
-    "areaServed": {
-      "@type": "AdministrativeArea",
-      "name": locationName || "Cancún"
+    '@type': 'WebSite',
+    '@id': `${SITE}/#website`,
+    url: SITE,
+    name: 'El Buen Maestro',
+    description:
+      'Albañiles en Cancún — construcción de bardas, pisos, remodelaciones y reparaciones estructurales.',
+    publisher: { '@id': `${SITE}/#business` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: `${SITE}/?s={search_term_string}` },
+      'query-input': 'required name=search_term_string',
     },
-    "description": description
-  }] : [])
+  },
+  ...(!isHome && breadcrumbs.length > 1
+    ? [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbs.map((crumb, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            name: crumb.name,
+            item: new URL(crumb.url, canonicalURL).toString(),
+          })),
+        },
+      ]
+    : []),
+  ...(service && service !== 'general'
+    ? [
+        {
+          '@type': 'Service',
+          serviceType: h1,
+          provider: { '@id': `${SITE}/#business` },
+          areaServed: {
+            '@type': 'AdministrativeArea',
+            name: locationName || 'Cancún',
+          },
+          description,
+        },
+      ]
+    : []),
 ];
 
-const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
+const schemaData = { '@context': 'https://schema.org', '@graph': schemaGraph };
+const showSidebar = type !== 'legal' && !hideSidebar;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
+
+    <!-- Zero-FOUC Dual-Theme Initialization -->
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ebm-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
 
     <!-- Primary Meta Tags -->
     <title>{title}</title>
@@ -177,9 +216,12 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
     <meta property="twitter:image" content={OG_IMAGE} />
 
     <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
 
     <!-- Schema Markup (@graph) -->
     <script type="application/ld+json" set:html={JSON.stringify(schemaData)} />
@@ -187,62 +229,108 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
     <!-- Google Consent Mode v2 Default Settings -->
     <script is:inline>
       window.dataLayer = window.dataLayer || [];
-      function gtag() { window.dataLayer.push(arguments); }
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
       gtag('consent', 'default', {
-        'ad_storage': 'denied',
-        'analytics_storage': 'denied',
-        'ad_user_data': 'denied',
-        'ad_personalization': 'denied'
+        ad_storage: 'denied',
+        analytics_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
       });
     </script>
     <ClientRouter />
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+
+    <!-- Accessible Toast Region -->
+    <div id="ebm-toast-region" class="ebm-toast-region" aria-live="polite" aria-atomic="true"></div>
+
     <header class="site-header">
       <div class="container header-container">
         <a href="/" class="logo-link">
-          <span class="logo-accent">👷‍♂️</span>
-          <span class="logo-text">El Buen Maestro</span>
+          <span class="logo-crest" aria-hidden="true">
+            <Icon name="plumb" size={20} />
+          </span>
+          <span class="logo-wordmark">
+            <span class="logo-text">El Buen Maestro</span>
+            <span class="logo-sub">
+              <span class="led-dot led-dot--green" aria-hidden="true"></span>
+              <span>Cancún · Obra &amp; Control</span>
+            </span>
+          </span>
         </a>
-        <button class="nav-toggle" id="nav-toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-menu">
-          <span></span><span></span><span></span>
-        </button>
-        <nav class="nav-menu" id="nav-menu" role="navigation" aria-label="Navegación principal">
-          {HUBS.map(hub => (
-            <a href={`/${hub.slug}`} class="nav-link">{hub.shortLabel}</a>
-          ))}
-          <a href="/ticket" class="nav-link">Seguir Obra</a>
-          <a href="/login" class="nav-link">Mi Cuenta</a>
-          <a
-            href={getWhatsAppUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn-whatsapp-header"
-            aria-label="Contactar por WhatsApp"
-            data-track-event="whatsapp_click"
-            data-track-location="header"
+
+        <div class="header-right">
+          <div class="header-theme-mobile">
+            <ThemeToggle />
+          </div>
+          <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Abrir menú de navegación"
+            aria-expanded="false"
+            aria-controls="nav-menu"
           >
-            <svg
-              class="btn-whatsapp-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="currentColor"
-              aria-hidden="true"
+            <Icon name="menu" size={22} />
+          </button>
+        </div>
+
+        <nav class="nav-menu" id="nav-menu" aria-label="Navegación principal">
+          <div class="nav-links-group">
+            {HUBS.map((hub) => (
+              <a
+                href={`/${hub.slug}`}
+                class:list={['nav-link', { active: Astro.url.pathname.startsWith(`/${hub.slug}`) }]}
+              >
+                {hub.shortLabel}
+              </a>
+            ))}
+            <a href="/ticket" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/ticket') }]}>
+              Seguir Folio
+            </a>
+            <a href="/obra" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/obra') }]}>
+              Maestros
+            </a>
+            <a href="/login" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/login') }]}>
+              Mi Cuenta
+            </a>
+          </div>
+
+          <div class="nav-actions-group">
+            <div class="header-theme-desktop">
+              <ThemeToggle />
+            </div>
+            <a
+              href={getWhatsAppUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="tactile-btn tactile-btn-whatsapp btn-nav-compact"
+              aria-label="Contactar por WhatsApp"
+              data-track-event="whatsapp_click"
+              data-track-location="header"
             >
-              <path
-                d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"
-              ></path>
-            </svg>
-            <span class="btn-whatsapp-text">WhatsApp</span>
-          </a>
-          <a href="#contacto" class="btn-quote" data-track-event="cta_click" data-track-location="header_quote">Cotizar Gratis</a>
+              <Icon name="whatsapp" size={16} />
+              <span>WhatsApp</span>
+            </a>
+            {showSidebar && (
+              <a
+                href="#contacto"
+                class="tactile-btn tactile-btn-primary btn-nav-compact"
+                data-track-event="cta_click"
+                data-track-location="header_quote"
+              >
+                Cotizar Gratis
+              </a>
+            )}
+          </div>
         </nav>
       </div>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
       <!-- Breadcrumbs -->
       {type !== 'legal' && !isHome && breadcrumbs.length > 1 && (
         <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
@@ -250,11 +338,14 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
             <ol class="breadcrumb-list">
               {breadcrumbs.map((crumb, i) => (
                 <li class="breadcrumb-item">
-                  {i < breadcrumbs.length - 1
-                    ? <a href={crumb.url}>{crumb.name}</a>
-                    : <span aria-current="page">{crumb.name}</span>
-                  }
-                  {i < breadcrumbs.length - 1 && <span class="breadcrumb-sep" aria-hidden="true">›</span>}
+                  {i < breadcrumbs.length - 1 ? (
+                    <a href={crumb.url}>{crumb.name}</a>
+                  ) : (
+                    <span aria-current="page">{crumb.name}</span>
+                  )}
+                  {i < breadcrumbs.length - 1 && (
+                    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -262,21 +353,143 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
         </nav>
       )}
 
-      <section class="hero-section">
-        <div class="container hero-container">
-          {type !== 'legal' && (
-            <div class="badge">
-              <span class="badge-icon">📍</span>
-              <span>Albañiles en {locationName || "Cancún"}</span>
-            </div>
+      <!-- Tactile Architectural Hero -->
+      <section class:list={['hero-section arch-grid-surface', { 'hero-section--home': isHome }]}>
+        <div class="container hero-layout">
+          <div class="hero-copy-col">
+            {type !== 'legal' && (
+              <div class="hero-status-pill tactile-recessed">
+                <span class="led-dot led-dot--amber" aria-hidden="true"></span>
+                <span class="hero-status-rating">
+                  <Icon name="star" size={14} />
+                  <strong>{googleReviewsData.overallRating}</strong> en Google ({googleReviewsData.totalReviews} reseñas)
+                </span>
+                <span class="hero-status-sep" aria-hidden="true">·</span>
+                <span class="hero-status-zone">
+                  <Icon name="pin" size={14} />
+                  <span>{locationName || 'Cancún, Q. Roo'}</span>
+                </span>
+              </div>
+            )}
+
+            <h1>{h1}</h1>
+            <p class="hero-description">{description}</p>
+
+            {isHome ? (
+              <div class="hero-cta-row">
+                <a
+                  href="#contacto"
+                  class="tactile-btn tactile-btn-primary"
+                  data-track-event="cta_click"
+                  data-track-location="hero_primary"
+                >
+                  <Icon name="calendar" size={18} />
+                  <span>Agendar Visita Técnica Gratis</span>
+                </a>
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="tactile-btn tactile-btn-whatsapp"
+                  data-track-event="whatsapp_click"
+                  data-track-location="hero_whatsapp"
+                >
+                  <Icon name="whatsapp" size={18} />
+                  <span>WhatsApp · {PHONE_DISPLAY}</span>
+                </a>
+                <a href="/ticket" class="tactile-btn tactile-btn-secondary">
+                  <Icon name="search" size={17} />
+                  <span>Consultar Folio</span>
+                </a>
+              </div>
+            ) : (
+              type !== 'legal' && (
+                <div class="hero-cta-row">
+                  <a
+                    href="#contacto"
+                    class="tactile-btn tactile-btn-primary"
+                    data-track-event="cta_click"
+                    data-track-location="subpage_hero"
+                  >
+                    <Icon name="calendar" size={18} />
+                    <span>Cotizar en {locationName || 'Cancún'}</span>
+                  </a>
+                  <a
+                    href={getWhatsAppUrl(`Hola, requiero cotización de ${h1}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="tactile-btn tactile-btn-whatsapp"
+                    data-track-event="whatsapp_click"
+                    data-track-location="subpage_hero_whatsapp"
+                  >
+                    <Icon name="whatsapp" size={18} />
+                    <span>Escribir por WhatsApp</span>
+                  </a>
+                </div>
+              )
+            )}
+          </div>
+
+          {isHome && (
+            <aside class="hero-instrument tactile-raised" aria-label="Selector rápido de especialidad">
+              <div class="instrument-top">
+                <span class="instrument-kicker">Selector de Obra</span>
+                <span class="instrument-chip tactile-recessed">
+                  <span class="led-dot led-dot--green" aria-hidden="true"></span>
+                  <span>Respuesta &lt; 24 h</span>
+                </span>
+              </div>
+
+              <div class="instrument-tabs tactile-recessed" role="tablist" aria-label="Especialidades de albañilería">
+                <button type="button" role="tab" aria-selected="true" class="inst-tab is-active" data-inst="bardas">
+                  Bardas
+                </button>
+                <button type="button" role="tab" aria-selected="false" class="inst-tab" data-inst="pisos">
+                  Pisos
+                </button>
+                <button type="button" role="tab" aria-selected="false" class="inst-tab" data-inst="acabados">
+                  Acabados
+                </button>
+                <button type="button" role="tab" aria-selected="false" class="inst-tab" data-inst="reparaciones">
+                  Grietas
+                </button>
+              </div>
+
+              <div class="instrument-readout tactile-recessed" role="tabpanel" aria-live="polite">
+                <div class="readout-title" id="inst-title">Construcción de Bardas Perimetrales</div>
+                <p class="readout-meta" id="inst-meta">
+                  Muros de block con zapatas, cadenas y castillos reforzados contra humedad y salitre.
+                </p>
+                <div class="readout-footer">
+                  <a id="inst-link" href="/construccion-bardas" class="readout-link">
+                    <span>Ver detalles y zonas</span>
+                    <Icon name="arrow-right" size={15} />
+                  </a>
+                  <span class="readout-pill">Firma digital + Folio</span>
+                </div>
+              </div>
+
+              <div class="instrument-metrics">
+                <div class="metric-cell tactile-recessed">
+                  <span class="metric-val font-mono">100%</span>
+                  <span class="metric-lbl">Presupuesto firmado</span>
+                </div>
+                <div class="metric-cell tactile-recessed">
+                  <span class="metric-val font-mono">SHA-256</span>
+                  <span class="metric-lbl">Acuerdo sellado</span>
+                </div>
+                <div class="metric-cell tactile-recessed">
+                  <span class="metric-val font-mono">24 h</span>
+                  <span class="metric-lbl">Visita técnica</span>
+                </div>
+              </div>
+            </aside>
           )}
-          <h1>{h1}</h1>
-          <p class="hero-description">{description}</p>
         </div>
       </section>
 
       <section class="content-section">
-        <div class={type === 'legal' ? 'container full-width-container' : 'container grid-container'}>
+        <div class={!showSidebar ? 'container full-width-container' : 'container grid-container'}>
           <!-- Main Content Column -->
           <article class="main-article">
             <div class="article-content">
@@ -284,52 +497,52 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
             </div>
 
             {type !== 'legal' && landmarks.length > 0 && (
-              <div class="landmarks-box">
-                <h3>📍 Cobertura y Puntos de Interés Cercanos</h3>
-                <p>Ofrecemos nuestros servicios en la zona de <strong>{locationName || "Cancún"}</strong> y áreas aledañas, cubriendo referencias importantes como:</p>
+              <div class="landmarks-box tactile-raised">
+                <div class="landmarks-head">
+                  <span class="landmarks-icon tactile-recessed" aria-hidden="true">
+                    <Icon name="pin" size={18} />
+                  </span>
+                  <div>
+                    <h3>Cobertura y Puntos de Referencia en {locationName || 'Cancún'}</h3>
+                    <p class="landmarks-sub">
+                      Atendemos obra residencial y comercial con cuadrillas cercanas a:
+                    </p>
+                  </div>
+                </div>
                 <ul class="landmarks-list">
                   {landmarks.map((landmark) => (
-                    <li>{landmark}</li>
+                    <li class="tactile-recessed">
+                      <Icon name="compass" size={15} />
+                      <span>{landmark}</span>
+                    </li>
                   ))}
                 </ul>
                 {neighborhoodContext && (
-                  <p class="context-p"><em>Contexto local: {neighborhoodContext}</em></p>
+                  <p class="context-p">
+                    <strong>Criterio técnico local:</strong> {neighborhoodContext}
+                  </p>
                 )}
               </div>
             )}
           </article>
 
           <!-- Sidebar Form Column -->
-          {type !== 'legal' && (
+          {showSidebar && (
             <aside class="sidebar">
-              <div class="sticky-box" id="contacto">
+              <div class="sticky-box tactile-raised" id="contacto">
                 <div class="form-header">
-                  <h3>Cotización Gratuita</h3>
-                  <p>Déjenos sus datos y le responderemos en menos de 24 horas.</p>
+                  <div class="form-kicker">
+                    <span class="led-dot led-dot--green" aria-hidden="true"></span>
+                    <span>Genera tu folio de seguimiento</span>
+                  </div>
+                  <h3>Solicita tu Visita Técnica Gratuita</h3>
+                  <p>
+                    Registra los datos de tu obra. Recibirás tu código único para seguir cita, presupuesto y avances con fotos.
+                  </p>
                 </div>
-                
-                <!-- LeadForm Placeholder / Shell -->
+
                 <div class="form-shell">
-                  <slot name="lead-form">
-                    <div class="form-placeholder">
-                      <p><em>Formulario de contacto de albañilería local</em></p>
-                      <div class="dummy-form">
-                        <div class="input-group">
-                          <label>Nombre</label>
-                          <input type="text" placeholder="Ej. Juan Pérez" disabled />
-                        </div>
-                        <div class="input-group">
-                          <label>Teléfono</label>
-                          <input type="tel" placeholder="Ej. 998 123 4567" disabled />
-                        </div>
-                        <div class="input-group">
-                          <label>Mensaje</label>
-                          <textarea placeholder="Cuéntenos sobre su proyecto..." rows="3" disabled></textarea>
-                        </div>
-                        <button type="button" class="btn-submit" disabled>Enviar Solicitud</button>
-                      </div>
-                    </div>
-                  </slot>
+                  <slot name="lead-form" />
                 </div>
               </div>
             </aside>
@@ -350,733 +563,333 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
     <footer class="site-footer">
       <div class="container footer-grid">
         <div class="footer-brand">
-          <h4>El Buen Maestro</h4>
-          <p>Servicios profesionales de albañilería, acabados finos y construcción de bardas en todo Cancún y Quintana Roo.</p>
+          <div class="footer-logo-row">
+            <span class="logo-crest" aria-hidden="true">
+              <Icon name="plumb" size={18} />
+            </span>
+            <h4>El Buen Maestro</h4>
+          </div>
+          <p>
+            Plataforma de albañilería profesional en Cancún y Quintana Roo. Levantamiento técnico en sitio, presupuesto con firma digital y seguimiento fotográfico en vivo.
+          </p>
           <div class="footer-trust">
-            <span class="trust-badge">✓ Respuesta en 24 h</span>
-            <span class="trust-badge">✓ Cotización gratis</span>
-            <span class="trust-badge">✓ Albañiles locales</span>
+            <span class="trust-badge tactile-recessed">Respuesta &lt; 24 h</span>
+            <span class="trust-badge tactile-recessed">Visita gratuita</span>
+            <span class="trust-badge tactile-recessed">Maestros locales</span>
           </div>
         </div>
+
         <div class="footer-links">
           <h5>Servicios</h5>
           <ul>
-            {HUBS.map(hub => (
-              <li><a href={`/${hub.slug}`}>{hub.label}</a></li>
+            {HUBS.map((hub) => (
+              <li>
+                <a href={`/${hub.slug}`}>{hub.label}</a>
+              </li>
             ))}
           </ul>
         </div>
+
         <div class="footer-links">
-          <h5>Plataforma</h5>
+          <h5>Plataforma de Obra</h5>
           <ul>
-            <li><a href="/ticket">Seguimiento de Obra (Clientes)</a></li>
-            <li><a href="/obra">Obras Abiertas (Maestros)</a></li>
+            <li><a href="/ticket">Seguir mi Folio (Clientes)</a></li>
+            <li><a href="/obra">Bolsa de Obras (Maestros)</a></li>
             <li><a href="/maestro">Portal Maestro (PIN)</a></li>
+            <li><a href="/login">Acceso Mi Cuenta</a></li>
+            <li><a href="/admin">Panel de Control</a></li>
           </ul>
         </div>
+
         <div class="footer-contact">
-          <h5>Contacto</h5>
-          <p>📱 <a href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer" class="footer-phone">WhatsApp / Tel: {PHONE_DISPLAY}</a></p>
-          <p>📍 Cancún, Quintana Roo, México</p>
-          <p>🕐 Lun–Sáb 7:00–19:00</p>
+          <h5>Contacto Directo</h5>
+          <p class="footer-contact-item">
+            <Icon name="whatsapp" size={16} />
+            <a href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer" class="footer-phone">
+              {PHONE_DISPLAY}
+            </a>
+          </p>
+          <p class="footer-contact-item">
+            <Icon name="pin" size={16} />
+            <span>Cancún, Quintana Roo, México</span>
+          </p>
+          <p class="footer-contact-item">
+            <Icon name="clock" size={16} />
+            <span>Lun–Sáb 7:00–19:00</span>
+          </p>
         </div>
       </div>
-      <div class="footer-bottom">
+
+      <div class="container footer-bottom">
         <p>&copy; {new Date().getFullYear()} El Buen Maestro — Albañiles en Cancún. Todos los derechos reservados.</p>
-        <p class="footer-developer">
-          Desarrollado por <a href="https://hstrejoluna-monorepo-portfolio.vercel.app/" target="_blank" rel="noopener noreferrer">HS Trejo Luna</a>
-        </p>
-        <div class="footer-legal">
-          <a href="/politica-privacidad">Política de Privacidad</a> | 
+        <div class="footer-bottom-links">
+          <a href="/politica-privacidad">Política de Privacidad</a>
+          <span aria-hidden="true">·</span>
           <a href="/politica-cookies">Política de Cookies</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://hstrejoluna-monorepo-portfolio.vercel.app/" target="_blank" rel="noopener noreferrer">
+            HS Trejo Luna
+          </a>
         </div>
       </div>
     </footer>
 
     <script>
+      const INST_DATA: Record<string, { title: string; meta: string; href: string }> = {
+        bardas: {
+          title: 'Construcción de Bardas Perimetrales',
+          meta: 'Muros de block con zapatas, cadenas y castillos reforzados contra humedad y salitre.',
+          href: '/construccion-bardas',
+        },
+        pisos: {
+          title: 'Colocación de Pisos y Azulejos',
+          meta: 'Nivelación láser, porcelanato y loseta de gran formato en interiores, terrazas y albercas.',
+          href: '/pisos-azulejos',
+        },
+        acabados: {
+          title: 'Remodelación y Acabados Finos',
+          meta: 'Enjarres, yeso, pastas y ampliaciones con selladores diseñados para clima costero.',
+          href: '/remodelacion-acabados',
+        },
+        reparaciones: {
+          title: 'Reparaciones Estructurales y Grietas',
+          meta: 'Diagnóstico de fisuras, salitre en varilla, impermeabilización y refuerzo de losas.',
+          href: '/reparaciones-estructurales',
+        },
+      };
+
+      // Global accessible toast helper
+      (window as any).__ebmToast = function (message: string, variant: 'info' | 'success' | 'error' = 'info') {
+        const region = document.getElementById('ebm-toast-region');
+        if (!region) return;
+        const el = document.createElement('div');
+        el.className = `ebm-toast ebm-toast--${variant}`;
+        el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
+
+        const span = document.createElement('span');
+        span.textContent = message;
+
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'ebm-toast__close';
+        close.setAttribute('aria-label', 'Cerrar notificación');
+        close.textContent = '×';
+        close.addEventListener('click', () => el.remove());
+
+        el.appendChild(span);
+        el.appendChild(close);
+        region.appendChild(el);
+        setTimeout(() => el.remove(), 5500);
+      };
+
       document.addEventListener('astro:page-load', () => {
         const toggle = document.getElementById('nav-toggle');
         const menu = document.getElementById('nav-menu');
         if (toggle && menu) {
+          const closeMenu = () => {
+            menu.classList.remove('nav-open');
+            toggle.setAttribute('aria-expanded', 'false');
+          };
           const handleToggle = () => {
             const open = menu.classList.toggle('nav-open');
             toggle.setAttribute('aria-expanded', String(open));
           };
-          toggle.removeEventListener('click', (toggle as any)._handleNavToggle);
+          const handleKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && menu.classList.contains('nav-open')) {
+              closeMenu();
+              toggle.focus();
+            }
+          };
+
+          const prevClick = (toggle as any)._handleNavToggle;
+          if (prevClick) toggle.removeEventListener('click', prevClick);
           (toggle as any)._handleNavToggle = handleToggle;
           toggle.addEventListener('click', handleToggle);
+
+          const prevKey = (document as any)._ebmNavEsc;
+          if (prevKey) document.removeEventListener('keydown', prevKey);
+          (document as any)._ebmNavEsc = handleKey;
+          document.addEventListener('keydown', handleKey);
         }
 
-        // Scroll reveal fallback for engines lacking native CSS animation-timeline
-        if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline', 'view()')) return;
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        // Homepage Service Selector Instrument
+        const tabs = document.querySelectorAll<HTMLButtonElement>('.inst-tab');
+        const titleEl = document.getElementById('inst-title');
+        const metaEl = document.getElementById('inst-meta');
+        const linkEl = document.getElementById('inst-link') as HTMLAnchorElement | null;
 
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('is-visible');
-              observer.unobserve(entry.target);
-            }
+        tabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const key = tab.dataset.inst || 'bardas';
+            const data = INST_DATA[key];
+            if (!data) return;
+
+            tabs.forEach((t) => {
+              const active = t === tab;
+              t.classList.toggle('is-active', active);
+              t.setAttribute('aria-selected', String(active));
+            });
+            if (titleEl) titleEl.textContent = data.title;
+            if (metaEl) metaEl.textContent = data.meta;
+            if (linkEl) linkEl.href = data.href;
           });
-        }, { threshold: 0.1 });
-
-        document.querySelectorAll('.hero-section, .main-article, .silo-section, .landmarks-box')
-          .forEach(el => observer.observe(el));
+        });
       });
     </script>
+
     <CookieBanner />
-    <GoogleReviewBadge />
+    {!hideReviewsBadge && <GoogleReviewBadge />}
     <WhatsAppFloating />
   </body>
 </html>
 
 <style is:global>
-  /* Base Variables and System Design Tokens */
-  :root {
-    --bg-dark: #0b0d10;
-    --bg-dark-card: #13171e;
-    --bg-light: #f8fafc;
-    --text-dark: #f1f5f9;
-    --text-muted: #94a3b8;
-    --primary: #f59e0b; /* Golden Amber */
-    --primary-hover: #d97706;
-    --border-color: #1e293b;
-    --accent: #ea580c; /* Terracotta Orange */
-    --gradient-hero: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
-    --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --max-width: 1200px;
-
-    /* Fluid Typography Clamps */
-    --font-size-h1: clamp(2.25rem, 5vw + 1rem, 3.5rem);
-    --font-size-h2: clamp(1.5rem, 3vw + 0.75rem, 2.25rem);
-    --font-size-h3: clamp(1.2rem, 2vw + 0.5rem, 1.5rem);
-    --font-size-body: clamp(0.95rem, 1vw + 0.75rem, 1.125rem);
-
-    /* Animation Curves & Timings */
-    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-    --duration-fast: 200ms;
-    --duration-normal: 350ms;
-
-    /* Glassmorphism Surface Tokens */
-    --glass-bg-header: rgba(11, 13, 16, 0.8);
-    --glass-bg-card: rgba(19, 23, 30, 0.75);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-blur: blur(16px);
-
-    /* Focus & Form Feedback Glow Rings */
-    --focus-ring-glow: 0 0 0 3px rgba(245, 158, 11, 0.35);
-    --valid-ring-glow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-    --invalid-ring-glow: 0 0 0 3px rgba(239, 68, 68, 0.25);
-  }
-
   .full-width-container {
-    max-width: 800px;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 0 1.5rem;
+    padding: 0 1.25rem;
     width: 100%;
   }
 
-  .footer-developer {
-    margin-top: 0.5rem;
-    font-size: 0.82rem;
-    color: var(--text-muted);
-  }
-
-  .footer-developer a {
-    color: var(--text-muted);
-    text-decoration: underline;
-    transition: color 0.2s;
-  }
-
-  .footer-developer a:hover {
-    color: var(--primary);
-  }
-
-  .footer-legal {
-    margin-top: 0.75rem;
-    font-size: 0.82rem;
-    color: var(--text-muted);
-  }
-
-  .footer-legal a {
-    color: var(--text-muted);
-    text-decoration: none;
-    transition: color 0.2s;
-    margin: 0 0.5rem;
-  }
-
-  .footer-legal a:hover {
-    color: var(--primary);
-  }
-
-  /* Reset */
-  *, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
-
-  html {
-    scroll-behavior: smooth;
-    font-family: var(--font-body);
-    background-color: var(--bg-dark);
-    color: var(--text-dark);
-  }
-
-  body {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    overflow-x: hidden;
-  }
-
-  /* Accessible Focus Ring */
-  :focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    box-shadow: var(--focus-ring-glow);
-    border-radius: 4px;
-  }
-
-  .container {
-    max-width: var(--max-width);
-    margin: 0 auto;
-    padding: 0 1.5rem;
-    width: 100%;
-  }
-
-  /* Header Glassmorphism */
+  /* Header Hardware Bar */
   .site-header {
-    background-color: var(--glass-bg-header);
+    background-color: var(--surface-header);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border-bottom: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--border-subtle);
     position: sticky;
     top: 0;
     z-index: 100;
-    padding: 1rem 0;
+    padding: 0.7rem 0;
   }
 
   .header-container {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 1rem;
   }
 
   .logo-link {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.7rem;
     text-decoration: none;
-    font-family: var(--font-heading);
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--text-dark);
+    color: var(--text-primary);
+    flex-shrink: 0;
   }
 
-  .logo-accent {
-    font-size: 1.5rem;
+  .logo-crest {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-gradient);
+    color: var(--accent-ink);
+    border: 1px solid var(--accent-border);
+    box-shadow: var(--shadow-button-primary);
+  }
+
+  .logo-wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .logo-text {
+    font-family: var(--font-heading);
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .logo-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .header-right {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .nav-menu {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    justify-content: flex-end;
+    gap: 1rem;
+    flex: 1;
+  }
+
+  .nav-links-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .nav-link {
-    color: var(--text-muted);
+    color: var(--text-secondary);
     text-decoration: none;
-    font-size: 0.95rem;
-    font-weight: 500;
-    transition: color 0.2s ease;
-  }
-
-  .nav-link:hover {
-    color: var(--primary);
-  }
-
-  .btn-quote {
-    background-color: var(--primary);
-    color: #0b0d10;
-    text-decoration: none;
-    padding: 0.6rem 1.2rem;
-    border-radius: 8px;
+    font-size: 0.88rem;
     font-weight: 600;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    transition: color 150ms ease, background-color 150ms ease;
+    white-space: nowrap;
   }
 
-  .btn-quote:hover {
-    background-color: var(--primary-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
+  .nav-link:hover,
+  .nav-link.active {
+    color: var(--accent-text);
+    background: var(--accent-soft-bg);
   }
 
-  .btn-whatsapp-header {
-    display: inline-flex;
+  .nav-actions-group {
+    display: flex;
     align-items: center;
-    gap: 0.4rem;
-    background-color: #25D366;
-    color: #ffffff;
-    text-decoration: none;
-    padding: 0.6rem 1rem;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(37, 211, 102, 0.25);
-  }
-
-  .btn-whatsapp-header:hover,
-  .btn-whatsapp-header:focus-visible {
-    background-color: #128C7E;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(18, 140, 126, 0.35);
-  }
-
-  .btn-whatsapp-icon {
+    gap: 0.5rem;
     flex-shrink: 0;
   }
 
-  /* Hero Section Ambient Glow */
-  .hero-section {
-    background: var(--gradient-hero);
-    position: relative;
-    padding: 4.5rem 0;
-    border-bottom: 1px solid var(--border-color);
-    overflow: hidden;
-  }
-
-  .hero-section::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image: radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.1) 0%, transparent 60%);
-    pointer-events: none;
-  }
-
-  .hero-section::after {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, rgba(234, 88, 12, 0.05) 40%, transparent 70%);
-    pointer-events: none;
-    z-index: 1;
-    filter: blur(40px);
-  }
-
-  .hero-container {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-    position: relative;
-    z-index: 2;
-  }
-
-  .badge {
-    background-color: rgba(245, 158, 11, 0.1);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-    color: var(--primary);
-    padding: 0.4rem 0.8rem;
-    border-radius: 9999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  h1 {
-    font-family: var(--font-heading);
-    font-size: var(--font-size-h1);
-    font-weight: 800;
-    line-height: 1.2;
-    color: var(--text-dark);
-    max-width: 800px;
-    background: linear-gradient(to right, #ffffff, #cbd5e1);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .hero-description {
-    color: var(--text-muted);
-    font-size: var(--font-size-body);
-    line-height: 1.6;
-    max-width: 650px;
-  }
-
-  /* Content and Grid Layout */
-  .content-section {
-    padding: 3rem 0;
-  }
-
-  .grid-container {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-  }
-
-  @media (min-width: 992px) {
-    .grid-container {
-      grid-template-columns: 7fr 4fr;
-    }
-  }
-
-  .main-article {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-  }
-
-  /* Typographic styling for article body */
-  .article-content {
-    line-height: 1.7;
-    font-size: var(--font-size-body);
-    color: #e2e8f0;
-  }
-
-  .article-content p {
-    margin-bottom: 1.5rem;
-  }
-
-  .article-content h2, 
-  .article-content h3 {
-    font-family: var(--font-heading);
-    color: var(--text-dark);
-    margin-top: 2rem;
-    margin-bottom: 1rem;
-    font-weight: 700;
-  }
-
-  .article-content h2 {
-    font-size: var(--font-size-h2);
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 0.5rem;
-  }
-
-  .article-content h3 {
-    font-size: var(--font-size-h3);
-  }
-
-  .article-content ul, 
-  .article-content ol {
-    margin-bottom: 1.5rem;
-    padding-left: 1.5rem;
-  }
-
-  .article-content li {
-    margin-bottom: 0.5rem;
-  }
-
-  .article-content strong {
-    color: var(--primary);
-  }
-
-  /* Landmarks Box */
-  .landmarks-box {
-    background-color: var(--bg-dark-card);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-top: 1.5rem;
-  }
-
-  .landmarks-box h3 {
-    font-family: var(--font-heading);
-    font-size: 1.25rem;
-    color: var(--text-dark);
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .landmarks-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.75rem;
-    margin-top: 1rem;
-    list-style-type: none !important;
-    padding-left: 0 !important;
-  }
-
-  .landmarks-list li {
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 0.5rem 0.8rem;
-    border-radius: 6px;
-    font-size: 0.9rem;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .landmarks-list li::before {
-    content: "📍";
+  .btn-nav-compact {
+    min-height: 40px;
+    padding: 0.5rem 0.9rem;
     font-size: 0.85rem;
+    white-space: nowrap;
   }
 
-  .context-p {
-    margin-top: 1.25rem;
-    font-size: 0.9rem;
-    color: var(--text-muted);
-    border-left: 3px solid var(--primary);
-    padding-left: 0.75rem;
-  }
-
-  /* Sidebar and Lead Form Shell */
-  .sidebar {
-    position: relative;
-  }
-
-  .sticky-box {
-    position: sticky;
-    top: 5.5rem;
-    background-color: var(--bg-dark-card);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 2rem;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-  }
-
-  .form-header {
-    margin-bottom: 1.5rem;
-  }
-
-  .form-header h3 {
-    font-family: var(--font-heading);
-    font-size: 1.4rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-    color: var(--text-dark);
-  }
-
-  .form-header p {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    line-height: 1.4;
-  }
-
-  /* Placeholder inputs styled beautifully to mimic a working form */
-  .form-placeholder {
-    opacity: 0.95;
-  }
-
-  .form-placeholder em {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    display: block;
-    margin-bottom: 1rem;
-    text-align: center;
-  }
-
-  .dummy-form {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .input-group label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  .input-group input, 
-  .input-group textarea {
-    background-color: #1a202c;
-    border: 1px solid #2d3748;
-    color: var(--text-dark);
-    padding: 0.75rem;
-    border-radius: 8px;
-    font-family: var(--font-body);
-    font-size: 0.95rem;
-    width: 100%;
-    transition: all 0.2s ease;
-  }
-
-  .btn-submit {
-    background-color: var(--primary);
-    color: #0b0d10;
-    border: none;
-    padding: 0.85rem;
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 1rem;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
-    transition: all 0.2s ease;
-  }
-
-  /* Silo Linking Section */
-  .silo-section {
-    background-color: rgba(255, 255, 255, 0.01);
-    border-top: 1px solid var(--border-color);
-    padding: 3rem 0;
-    margin-top: 3rem;
-  }
-
-  /* Footer */
-  .site-footer {
-    background-color: #06080a;
-    border-top: 1px solid var(--border-color);
-    padding: 4rem 0 2rem 0;
-    margin-top: auto;
-    font-size: 0.9rem;
-    color: var(--text-muted);
-  }
-
-  .footer-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-    margin-bottom: 3rem;
-  }
-
-  @media (min-width: 768px) {
-    .footer-grid {
-      grid-template-columns: 1.6fr 1fr 1fr 1fr;
-    }
-  }
-
-  .footer-brand h4 {
-    color: var(--text-dark);
-    font-family: var(--font-heading);
-    font-size: 1.25rem;
-    margin-bottom: 1rem;
-  }
-
-  .footer-brand p {
-    line-height: 1.6;
-    max-width: 320px;
-  }
-
-  .footer-links h5, 
-  .footer-contact h5 {
-    color: var(--text-dark);
-    font-family: var(--font-heading);
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 1.25rem;
-  }
-
-  .footer-links ul {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .footer-links a {
-    color: var(--text-muted);
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-
-  .footer-links a:hover {
-    color: var(--primary);
-  }
-
-  .footer-contact p {
-    margin-bottom: 0.75rem;
-  }
-
-  .footer-bottom {
-    border-top: 1px solid var(--border-color);
-    padding-top: 1.5rem;
-    text-align: center;
-    font-size: 0.8rem;
-  }
-
-  /* Breadcrumb Nav */
-  .breadcrumb-nav {
-    background-color: rgba(255,255,255,0.02);
-    border-bottom: 1px solid var(--border-color);
-    padding: 0.6rem 0;
-    font-size: 0.82rem;
-  }
-
-  .breadcrumb-list {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    list-style: none;
-    flex-wrap: wrap;
-  }
-
-  .breadcrumb-item {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--text-muted);
-  }
-
-  .breadcrumb-item a {
-    color: var(--text-muted);
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-
-  .breadcrumb-item a:hover {
-    color: var(--primary);
-  }
-
-  .breadcrumb-item span[aria-current] {
-    color: var(--primary);
-    font-weight: 500;
-  }
-
-  .breadcrumb-sep {
-    color: var(--border-color);
-    font-size: 1rem;
-  }
-
-  /* Mobile Nav Toggle */
   .nav-toggle {
     display: none;
-    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: 5px;
-    background: none;
-    border: none;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-secondary-btn);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-button-secondary);
     cursor: pointer;
-    padding: 0.4rem;
   }
 
-  .nav-toggle span {
-    display: block;
-    width: 22px;
-    height: 2px;
-    background-color: var(--text-dark);
-    border-radius: 2px;
-    transition: transform 0.2s, opacity 0.2s;
-  }
-
-  @media (max-width: 768px) {
-    .nav-toggle {
+  @media (max-width: 1120px) {
+    .header-right {
       display: flex;
+    }
+
+    .nav-toggle {
+      display: inline-flex;
+    }
+
+    .header-theme-desktop {
+      display: none;
     }
 
     .nav-menu {
@@ -1085,10 +898,12 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
       top: 100%;
       left: 0;
       right: 0;
-      background-color: rgba(11, 13, 16, 0.97);
-      border-bottom: 1px solid var(--border-color);
+      background: var(--surface-raised-solid);
+      border-bottom: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-raised);
       flex-direction: column;
-      padding: 1rem 1.5rem;
+      align-items: stretch;
+      padding: 1rem 1.25rem 1.25rem;
       gap: 1rem;
       z-index: 99;
     }
@@ -1097,38 +912,611 @@ const schemaData = { "@context": "https://schema.org", "@graph": schemaGraph };
       display: flex;
     }
 
-    .site-header {
-      position: relative;
+    .nav-links-group {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.35rem;
+    }
+
+    .nav-link {
+      padding: 0.75rem 0.9rem;
+      font-size: 0.95rem;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .nav-actions-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
     }
   }
 
-  /* Footer Trust Badges */
+  /* Breadcrumbs */
+  .breadcrumb-nav {
+    background: var(--surface-recessed);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.55rem 0;
+    font-size: 0.82rem;
+  }
+
+  .breadcrumb-list {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    list-style: none;
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--text-muted);
+  }
+
+  .breadcrumb-item a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .breadcrumb-item a:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .breadcrumb-item span[aria-current] {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .breadcrumb-sep {
+    color: var(--text-muted);
+    opacity: 0.6;
+  }
+
+  /* Hero Section */
+  .hero-section {
+    position: relative;
+    padding: 3.5rem 0 3.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    overflow: hidden;
+  }
+
+  .hero-section--home {
+    padding: 4rem 0 4.25rem;
+  }
+
+  .hero-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.25rem;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+  }
+
+  @media (min-width: 980px) {
+    .hero-section--home .hero-layout {
+      grid-template-columns: 1.2fr 0.95fr;
+      gap: 2.75rem;
+    }
+  }
+
+  .hero-copy-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.15rem;
+  }
+
+  .hero-status-pill {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
+
+  .hero-status-rating,
+  .hero-status-zone {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .hero-status-rating svg {
+    color: var(--accent-text);
+  }
+
+  .hero-status-rating strong {
+    color: var(--text-primary);
+  }
+
+  .hero-status-sep {
+    color: var(--text-muted);
+  }
+
+  .hero-copy-col h1 {
+    font-family: var(--font-heading);
+    font-size: var(--font-size-h1);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+    max-width: 22ch;
+  }
+
+  .hero-description {
+    color: var(--text-secondary);
+    font-size: clamp(1rem, 0.5vw + 0.92rem, 1.14rem);
+    line-height: 1.62;
+    max-width: 58ch;
+  }
+
+  .hero-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.35rem;
+  }
+
+  /* Tactile Service Instrument Widget */
+  .hero-instrument {
+    padding: 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .instrument-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .instrument-kicker {
+    font-family: var(--font-heading);
+    font-size: 0.8rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-text);
+  }
+
+  .instrument-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--status-success-fg);
+  }
+
+  .instrument-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.35rem;
+    padding: 0.35rem;
+    border-radius: 12px;
+  }
+
+  .inst-tab {
+    min-height: 40px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-heading);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 150ms var(--ease-press);
+  }
+
+  .inst-tab:hover {
+    color: var(--text-primary);
+  }
+
+  .inst-tab.is-active {
+    background: var(--accent-gradient);
+    color: var(--accent-ink);
+    border-color: var(--accent-border);
+    box-shadow: var(--shadow-button-primary);
+  }
+
+  .instrument-readout {
+    padding: 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .readout-title {
+    font-family: var(--font-heading);
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+
+  .readout-meta {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .readout-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .readout-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent-text);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 0.86rem;
+    text-decoration: none;
+  }
+
+  .readout-link:hover {
+    text-decoration: underline;
+  }
+
+  .readout-pill {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .instrument-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+  }
+
+  .metric-cell {
+    padding: 0.65rem 0.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .metric-val {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--accent-text);
+  }
+
+  .metric-lbl {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Main Content Grid */
+  .content-section {
+    padding: 3rem 0;
+  }
+
+  .grid-container {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 992px) {
+    .grid-container {
+      grid-template-columns: 7fr 4.2fr;
+    }
+  }
+
+  .main-article {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+    min-width: 0;
+  }
+
+  .article-content {
+    line-height: 1.72;
+    font-size: var(--font-size-body);
+    color: var(--text-secondary);
+    max-width: 74ch;
+  }
+
+  .article-content p {
+    margin-bottom: 1.35rem;
+  }
+
+  .article-content h2,
+  .article-content h3 {
+    font-family: var(--font-heading);
+    color: var(--text-primary);
+    margin-top: 2rem;
+    margin-bottom: 0.9rem;
+    font-weight: 800;
+    line-height: 1.22;
+  }
+
+  .article-content h2 {
+    font-size: var(--font-size-h2);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 0.5rem;
+  }
+
+  .article-content h3 {
+    font-size: var(--font-size-h3);
+  }
+
+  .article-content ul,
+  .article-content ol {
+    margin-bottom: 1.5rem;
+    padding-left: 1.35rem;
+  }
+
+  .article-content li {
+    margin-bottom: 0.55rem;
+  }
+
+  .article-content strong {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  /* Landmarks Box */
+  .landmarks-box {
+    padding: 1.5rem;
+  }
+
+  .landmarks-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+  }
+
+  .landmarks-icon {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-text);
+    flex-shrink: 0;
+  }
+
+  .landmarks-box h3 {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 0.2rem;
+  }
+
+  .landmarks-sub {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .landmarks-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.65rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .landmarks-list li {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .landmarks-list li svg {
+    color: var(--accent-text);
+  }
+
+  .context-p {
+    margin-top: 1.1rem;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    border-left: 3px solid var(--accent);
+    padding-left: 0.85rem;
+  }
+
+  /* Sidebar Lead Form */
+  .sidebar {
+    position: relative;
+  }
+
+  .sticky-box {
+    position: sticky;
+    top: 5.25rem;
+    padding: 1.65rem;
+  }
+
+  .form-header {
+    margin-bottom: 1.35rem;
+  }
+
+  .form-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--status-success-fg);
+    margin-bottom: 0.45rem;
+  }
+
+  .form-header h3 {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+    font-weight: 800;
+    margin-bottom: 0.35rem;
+    color: var(--text-primary);
+    line-height: 1.22;
+  }
+
+  .form-header p {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.48;
+  }
+
+  /* Silo Section */
+  .silo-section {
+    border-top: 1px solid var(--border-subtle);
+    padding: 3rem 0;
+    margin-top: 1rem;
+  }
+
+  /* Footer */
+  .site-footer {
+    background-color: var(--surface-footer);
+    border-top: 1px solid var(--border-subtle);
+    padding: 3.5rem 0 2rem;
+    margin-top: auto;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.25rem;
+    margin-bottom: 2.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .footer-grid {
+      grid-template-columns: 1.55fr 1fr 1fr 1fr;
+    }
+  }
+
+  .footer-logo-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .footer-brand h4 {
+    color: var(--text-primary);
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+    font-weight: 800;
+  }
+
+  .footer-brand p {
+    line-height: 1.6;
+    max-width: 34ch;
+  }
+
   .footer-trust {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem;
     margin-top: 1rem;
   }
 
   .trust-badge {
-    background-color: rgba(245, 158, 11, 0.08);
-    border: 1px solid rgba(245, 158, 11, 0.2);
-    color: var(--primary);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.3rem 0.6rem;
-    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.3rem 0.65rem;
+    color: var(--accent-text);
   }
 
-  /* Footer phone link */
+  .footer-links h5,
+  .footer-contact h5 {
+    color: var(--text-primary);
+    font-family: var(--font-heading);
+    font-size: 0.98rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+
+  .footer-links ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .footer-links a,
   .footer-phone {
-    color: inherit;
+    color: var(--text-secondary);
     text-decoration: none;
-    transition: color 0.2s;
+    transition: color 150ms ease;
   }
 
+  .footer-links a:hover,
   .footer-phone:hover {
-    color: var(--primary);
+    color: var(--accent-text);
+    text-decoration: underline;
   }
 
+  .footer-contact-item {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+    color: var(--text-secondary);
+  }
+
+  .footer-contact-item svg {
+    color: var(--accent-text);
+  }
+
+  .footer-bottom {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 1.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .footer-bottom-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .footer-bottom-links a {
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .footer-bottom-links a:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
 </style>

@@ -1,3 +1,310 @@
+/* ==========================================================================
+   El Buen Maestro — Global Tactile Styles, Accessibility & Micro-interactions
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-body);
+  background-color: var(--surface-chassis);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  background: var(--surface-chassis-glow);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+  transition: background-color 220ms var(--ease-smooth), color 220ms var(--ease-smooth);
+}
+
+/* Subtle architectural blueprint grid + grain overlay */
+.arch-grid-surface {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Skip to main content link (WCAG 2.4.1 / ISO 9241-171) */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 10000;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-gradient);
+  color: var(--accent-ink);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-decoration: none;
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-button-primary);
+  transition: top 140ms var(--ease-spring);
+}
+
+.skip-link:focus {
+  top: 1rem;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Unmistakable Keyboard Focus Ring (WCAG 2.4.7 / 2.4.11) */
+:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: var(--focus-ring-glow);
+}
+
+/* Screen-reader only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Core Container */
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  width: 100%;
+}
+
+/* Tactile Surface Primitives */
+.tactile-raised {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-raised);
+  border-radius: var(--radius-md);
+}
+
+.tactile-recessed {
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-recessed);
+  border-radius: var(--radius-sm);
+}
+
+/* Tactile Hardware Buttons */
+.tactile-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.7rem 1.3rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    transform var(--duration-fast) var(--ease-press),
+    box-shadow var(--duration-fast) var(--ease-smooth),
+    filter var(--duration-fast) var(--ease-smooth),
+    border-color var(--duration-fast) var(--ease-smooth);
+}
+
+.tactile-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.tactile-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.tactile-btn-primary {
+  background: var(--accent-gradient);
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-button-primary);
+}
+
+.tactile-btn-primary:active:not(:disabled) {
+  box-shadow: var(--shadow-recessed);
+}
+
+.tactile-btn-secondary {
+  background: var(--surface-secondary-btn);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-button-secondary);
+}
+
+.tactile-btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.tactile-btn-secondary:active:not(:disabled) {
+  box-shadow: var(--shadow-recessed);
+}
+
+.tactile-btn-whatsapp {
+  background: var(--whatsapp-gradient);
+  color: var(--whatsapp-ink);
+  border-color: var(--whatsapp-border);
+  box-shadow: var(--shadow-button-whatsapp);
+}
+
+.tactile-btn-whatsapp:active:not(:disabled) {
+  box-shadow: var(--shadow-recessed);
+}
+
+/* Jewel LED Status Indicator */
+.led-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.led-dot--green {
+  background: radial-gradient(circle at 35% 35%, #86efac 0%, #16a34a 65%, #14532d 100%);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+}
+
+.led-dot--amber {
+  background: radial-gradient(circle at 35% 35%, #fde68a 0%, #f59e0b 65%, #92400e 100%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+}
+
+.led-dot--blue {
+  background: radial-gradient(circle at 35% 35%, #bae6fd 0%, #0284c7 65%, #0c4a6e 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+}
+
+/* Liquid Progress Gauge */
+.gauge-track {
+  height: 14px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-recessed);
+  overflow: hidden;
+}
+
+.gauge-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--gauge-fill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--gauge-glow);
+  transition: width 450ms var(--ease-spring);
+}
+
+/* Perforated Ticket Divider */
+.ticket-perforation {
+  border-top: 2px dashed var(--perforation-color);
+  position: relative;
+}
+
+/* Accessible Inline Toast Notification System (replaces native window.alert) */
+.ebm-toast-region {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10500;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: min(400px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.ebm-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  animation: toast-in 220ms var(--ease-spring) both;
+}
+
+.ebm-toast--success {
+  border-color: var(--status-success-border);
+}
+
+.ebm-toast--error {
+  border-color: var(--status-danger-border);
+}
+
+.ebm-toast__close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  border-radius: 6px;
+  font-weight: 700;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.ebm-toast__close:hover {
+  color: var(--text-primary);
+  background: var(--surface-recessed);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* View Transition Keyframe Animations */
 @keyframes fade-out-slide {
   from {
@@ -6,14 +313,14 @@
   }
   to {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
 }
 
 @keyframes fade-in-slide {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -22,18 +329,18 @@
 }
 
 ::view-transition-old(root) {
-  animation: 180ms cubic-bezier(0.4, 0, 0.2, 1) both fade-out-slide;
+  animation: 160ms var(--ease-smooth) both fade-out-slide;
 }
 
 ::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) both fade-in-slide;
+  animation: 220ms var(--ease-spring) both fade-in-slide;
 }
 
-/* Native CSS Scroll-Driven Reveal Animation */
+/* Native CSS Scroll-Driven Reveal */
 @keyframes reveal-on-scroll {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(18px);
   }
   to {
     opacity: 1;
@@ -42,51 +349,32 @@
 }
 
 @supports (animation-timeline: view()) {
-  .hero-section,
   .main-article,
   .silo-section,
   .landmarks-box {
     animation: reveal-on-scroll linear both;
     animation-timeline: view();
-    animation-range: entry 10% cover 30%;
+    animation-range: entry 8% cover 26%;
   }
 }
 
-/* Fallback state for browsers lacking animation-timeline */
-@supports not (animation-timeline: view()) {
-  .hero-section,
-  .main-article,
-  .silo-section,
-  .landmarks-box {
-    opacity: 0;
-    transform: translateY(24px);
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .hero-section.is-visible,
-  .main-article.is-visible,
-  .silo-section.is-visible,
-  .landmarks-box.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Accessibility & Reduced Motion Overrides */
+/* Accessibility & Reduced Motion Overrides (ISO 9241 / WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
   }
 
-  .hero-section,
-  .main-article,
-  .silo-section,
-  .landmarks-box {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
