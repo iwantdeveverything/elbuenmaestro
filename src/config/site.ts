@@ -1,7 +1,7 @@
 export const SITE_URL: string =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.PUBLIC_SITE_URL) ||
   process.env.PUBLIC_SITE_URL ||
-  'https://elbuenmaestro.vercel.app';
+  'https://www.elbuenmaestrocancun.com';
 
 export const GA_MEASUREMENT_ID: string =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.PUBLIC_GA_MEASUREMENT_ID) ||

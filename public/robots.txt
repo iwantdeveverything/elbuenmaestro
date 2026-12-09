@@ -34,4 +34,4 @@ Allow: /
 User-agent: Amazonbot
 Allow: /
 
-Sitemap: https://elbuenmaestro.vercel.app/sitemap.xml
+Sitemap: https://www.elbuenmaestrocancun.com/sitemap.xml
