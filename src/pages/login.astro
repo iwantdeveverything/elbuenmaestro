@@ -4,6 +4,7 @@ import Card from '../components/ui/Card.astro';
 import Badge from '../components/ui/Badge.astro';
 import Button from '../components/ui/Button.astro';
 import Alert from '../components/ui/Alert.astro';
+import Icon from '../components/ui/Icon.astro';
 import {
   getAuthenticatedProfile,
   getSupabaseAuthEnv,
@@ -33,8 +34,9 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
 
 <PlatformLayout
   title="Iniciar Sesión"
-  subtitle="Accede con tu cuenta de Google o correo para gestionar tus obras, cotizaciones y firmas."
-  roleBadge="Acceso MicroSaaS"
+  subtitle="Accede con tu cuenta de Google o enlace mágico para consultar tus folios, presupuestos y firmas."
+  roleBadge="Acceso Unificado"
+  activeNav="cuenta"
 >
   <div class="auth-grid">
     <Card variant="elevated" padding="lg">
@@ -42,7 +44,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
         <Badge variant="amber" size="sm">Cuenta Unificada</Badge>
         <h2>Ingresa a El Buen Maestro</h2>
         <p class="auth-desc">
-          Un solo acceso seguro para seguir tus obras, aprobar presupuestos o postularte como maestro.
+          Un solo acceso seguro para seguir tus obras, aprobar presupuestos o gestionar tus proyectos en Cancún.
         </p>
       </div>
 
@@ -54,7 +56,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
 
       {!authConfigured && (
         <Alert variant="warning" role="status" class="auth-alert">
-          Configura <code>SUPABASE_URL</code> y <code>PUBLIC_SUPABASE_ANON_KEY</code> para habilitar Google OAuth y Magic Link.
+          Configura <code class="font-mono">SUPABASE_URL</code> y <code class="font-mono">PUBLIC_SUPABASE_ANON_KEY</code> para habilitar Google OAuth y Magic Link.
         </Alert>
       )}
 
@@ -79,7 +81,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
         <div class="auth-divider"><span>o con enlace mágico por correo</span></div>
 
         <form id="magic-link-form" class="magic-form" data-next={nextPath}>
-          <label for="magic-email" class="magic-label">Correo electrónico</label>
+          <label for="magic-email" class="p-label">Correo electrónico</label>
           <input
             id="magic-email"
             name="email"
@@ -87,11 +89,11 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
             required
             autocomplete="email"
             placeholder="tu@correo.com"
-            class="magic-input"
+            class="p-input"
           />
 
           {turnstileSiteKey && (
-            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="dark"></div>
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="auto"></div>
           )}
 
           <Button type="submit" variant="primary" size="md" fullWidth id="magic-submit">
@@ -104,14 +106,23 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     </Card>
 
     <Card variant="default" padding="lg">
-      <h3>Accesos Directos de Obra</h3>
+      <h3 class="shortcuts-title">Accesos Directos de Obra</h3>
       <p class="auth-desc">
-        Si ya tienes un código de seguimiento o PIN de maestro albañil, también puedes entrar directo:
+        Si ya cuentas con un folio de seguimiento o PIN de maestro albañil, ingresa directo sin crear cuenta:
       </p>
       <div class="shortcut-list">
-        <Button href="/ticket" variant="ghost" fullWidth>Seguir Ticket por Código</Button>
-        <Button href="/maestro" variant="ghost" fullWidth>Portal Maestro (PIN)</Button>
-        <Button href="/obra" variant="ghost" fullWidth>Bolsa de Obras Abiertas</Button>
+        <Button href="/ticket" variant="ghost" fullWidth>
+          <Icon name="search" size={16} />
+          <span>Seguir Folio por Código</span>
+        </Button>
+        <Button href="/maestro" variant="ghost" fullWidth>
+          <Icon name="lock" size={16} />
+          <span>Portal Maestro (PIN)</span>
+        </Button>
+        <Button href="/obra" variant="ghost" fullWidth>
+          <Icon name="brick" size={16} />
+          <span>Bolsa de Obras Abiertas</span>
+        </Button>
       </div>
     </Card>
   </div>
@@ -152,7 +163,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
           feedback.textContent = data.error || 'No se pudo enviar el enlace.';
           feedback.classList.add('is-error');
         } else {
-          feedback.textContent = '¡Listo! Revisa tu bandeja de entrada para iniciar sesión.';
+          feedback.textContent = 'Listo. Revisa tu bandeja de entrada para iniciar sesión.';
           feedback.classList.add('is-success');
           form.reset();
         }
@@ -180,16 +191,23 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     }
   }
 
-  .auth-header h2 {
-    margin: 0.75rem 0 0.4rem;
+  .auth-header h2,
+  .shortcuts-title {
+    margin: 0.7rem 0 0.35rem;
     font-family: var(--font-heading);
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+
+  .shortcuts-title {
+    margin-top: 0;
   }
 
   .auth-desc {
-    color: var(--text-muted);
-    font-size: 0.95rem;
+    color: var(--text-secondary);
+    font-size: 0.94rem;
     line-height: 1.5;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1.2rem;
   }
 
   .auth-alert {
@@ -207,7 +225,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     align-items: center;
     gap: 0.75rem;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.84rem;
   }
 
   .auth-divider::before,
@@ -215,7 +233,7 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     content: '';
     flex: 1;
     height: 1px;
-    background: var(--glass-border);
+    background: var(--border-subtle);
   }
 
   .magic-form {
@@ -224,44 +242,24 @@ const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || 'No pudimos comple
     gap: 0.75rem;
   }
 
-  .magic-label {
-    font-size: 0.9rem;
+  .magic-feedback {
+    font-size: 0.88rem;
+    min-height: 1.2em;
+    margin: 0;
     font-weight: 600;
   }
 
-  .magic-input {
-    width: 100%;
-    padding: 0.75rem 0.95rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-color);
-    background: rgba(11, 13, 16, 0.75);
-    color: var(--text-dark);
-    font-size: 0.95rem;
-  }
-
-  .magic-input:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: var(--focus-ring-glow);
-  }
-
-  .magic-feedback {
-    font-size: 0.875rem;
-    min-height: 1.2em;
-    margin: 0;
-  }
-
   .magic-feedback.is-success {
-    color: var(--success);
+    color: var(--status-success-fg);
   }
 
   .magic-feedback.is-error {
-    color: #f87171;
+    color: var(--status-danger-fg);
   }
 
   .shortcut-list {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.7rem;
   }
 </style>

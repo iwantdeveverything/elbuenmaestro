@@ -5,6 +5,7 @@ import Card from '../../components/ui/Card.astro';
 import Badge from '../../components/ui/Badge.astro';
 import Button from '../../components/ui/Button.astro';
 import Alert from '../../components/ui/Alert.astro';
+import Icon from '../../components/ui/Icon.astro';
 import {
   AUTH_ACCESS_COOKIE,
   getAuthenticatedProfile,
@@ -50,8 +51,9 @@ if (env && accessToken) {
 
 <PlatformLayout
   title="Mi Cuenta"
-  subtitle="Gestiona tus solicitudes, presupuestos y seguimiento de obra."
+  subtitle="Gestiona tus solicitudes, presupuestos y seguimiento fotográfico de obra."
   roleBadge={profile.role.toUpperCase()}
+  activeNav="cuenta"
 >
   <div class="account-grid">
     <Card variant="elevated" padding="lg">
@@ -60,8 +62,8 @@ if (env && accessToken) {
           <img
             src={profile.avatarUrl}
             alt={profile.fullName || 'Avatar'}
-            width="56"
-            height="56"
+            width="58"
+            height="58"
             class="profile-avatar"
             referrerpolicy="no-referrer"
           />
@@ -74,27 +76,33 @@ if (env && accessToken) {
       </div>
 
       <div class="profile-actions">
-        <Button href="/#contacto" variant="primary" size="md">Nueva Cotización</Button>
+        <Button href="/#contacto" variant="primary" size="md">
+          <Icon name="plus" size={16} />
+          <span>Nueva Cotización</span>
+        </Button>
         <Button id="btn-logout" variant="ghost" size="md">Cerrar Sesión</Button>
       </div>
     </Card>
 
     <Card variant="default" padding="lg">
-      <h3>Mis Obras y Tickets</h3>
+      <h3 class="tickets-heading">Mis Obras y Folios</h3>
       {tickets.length === 0 ? (
         <Alert variant="info" class="empty-tickets">
-          Aún no tienes tickets vinculados a tu cuenta. Si ya tienes un código, consúltalo en{' '}
-          <a href="/ticket" style="color: inherit; text-decoration: underline;">Seguir Obra</a>.
+          Aún no tienes folios vinculados a tu cuenta. Si ya tienes un código de obra, consúltalo en{' '}
+          <a href="/ticket" class="inline-link">Seguir Folio</a>.
         </Alert>
       ) : (
         <ul class="ticket-list">
           {tickets.map((t) => (
-            <li class="ticket-item">
+            <li class="ticket-item tactile-recessed">
               <div>
-                <strong>{t.codigo}</strong> — {t.servicio_solicitado} ({t.zona})
+                <strong class="font-mono ticket-code">{t.codigo}</strong> — {t.servicio_solicitado} ({t.zona})
                 <div class="ticket-meta">Estado: {t.estado} · Avance: {t.porcentaje_avance}%</div>
               </div>
-              <Button href={`/ticket/${t.codigo}`} variant="secondary" size="sm">Ver</Button>
+              <Button href={`/ticket/${t.codigo}`} variant="secondary" size="sm">
+                <span>Abrir</span>
+                <Icon name="arrow-right" size={14} />
+              </Button>
             </li>
           ))}
         </ul>
@@ -144,7 +152,7 @@ if (env && accessToken) {
 
   .profile-avatar {
     border-radius: 50%;
-    border: 2px solid var(--primary);
+    border: 2px solid var(--accent);
     object-fit: cover;
   }
 
@@ -152,6 +160,8 @@ if (env && accessToken) {
     margin: 0.35rem 0 0.15rem;
     font-family: var(--font-heading);
     font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text-primary);
   }
 
   .profile-email {
@@ -166,8 +176,22 @@ if (env && accessToken) {
     flex-wrap: wrap;
   }
 
+  .tickets-heading {
+    font-family: var(--font-heading);
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
   .empty-tickets {
     margin-top: 1rem;
+  }
+
+  .inline-link {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
   }
 
   .ticket-list {
@@ -184,10 +208,11 @@ if (env && accessToken) {
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
-    padding: 0.85rem 1rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--glass-border);
-    background: rgba(11, 13, 16, 0.55);
+    padding: 0.9rem 1rem;
+  }
+
+  .ticket-code {
+    color: var(--accent-text);
   }
 
   .ticket-meta {

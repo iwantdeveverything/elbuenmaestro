@@ -1,57 +1,114 @@
 ---
+import ThemeToggle from '../components/ThemeToggle.astro';
+import Icon from '../components/ui/Icon.astro';
 import '../styles/tokens.css';
+import '../styles/global.css';
 
 interface Props {
   title: string;
   subtitle?: string;
   roleBadge?: string;
-  activeNav?: 'admin' | 'maestro' | 'cliente';
+  activeNav?: 'admin' | 'maestro' | 'cliente' | 'cuenta';
 }
 
 const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title} | El Buen Maestro</title>
     <meta name="robots" content="noindex, nofollow" />
+
+    <!-- Zero-FOUC Dual-Theme Initialization -->
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ebm-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Saltar al área de trabajo</a>
+    <div id="ebm-toast-region" class="ebm-toast-region" aria-live="polite" aria-atomic="true"></div>
+
     <header class="platform-header">
       <div class="platform-container header-row">
         <a href="/" class="brand-link">
-          <span class="brand-icon">👷‍♂️</span>
-          <div>
+          <span class="brand-crest" aria-hidden="true">
+            <Icon name="plumb" size={18} />
+          </span>
+          <span>
             <span class="brand-name">El Buen Maestro</span>
-            <span class="brand-badge">{roleBadge}</span>
-          </div>
+            <span class="brand-badge">
+              <span class="led-dot led-dot--amber" aria-hidden="true"></span>
+              <span>{roleBadge}</span>
+            </span>
+          </span>
         </a>
-        <nav class="platform-nav" aria-label="Accesos de plataforma">
-          <a href="/admin" class:list={['nav-pill', { active: activeNav === 'admin' }]}>
-            Panel Admin
+
+        <div class="platform-header-mobile">
+          <ThemeToggle />
+          <button
+            type="button"
+            id="platform-nav-toggle"
+            class="platform-nav-toggle"
+            aria-label="Abrir menú de plataforma"
+            aria-expanded="false"
+            aria-controls="platform-nav"
+          >
+            <Icon name="menu" size={20} />
+          </button>
+        </div>
+
+        <nav id="platform-nav" class="platform-nav" aria-label="Navegación interna de plataforma">
+          <a href="/ticket" class:list={['nav-pill', { active: activeNav === 'cliente' }]}>
+            Seguir Folio
           </a>
           <a href="/maestro" class:list={['nav-pill', { active: activeNav === 'maestro' }]}>
             Portal Maestro
           </a>
+          <a href="/admin" class:list={['nav-pill', { active: activeNav === 'admin' }]}>
+            Panel Admin
+          </a>
           <a href="/obra" class="nav-pill">
             Obras Abiertas
           </a>
-          <a href="/" class="nav-pill nav-pill-ghost">Sitio Público ↗</a>
+          <a href="/mi-cuenta" class:list={['nav-pill', { active: activeNav === 'cuenta' }]}>
+            Mi Cuenta
+          </a>
+          <a href="/" class="nav-pill nav-pill-ghost">
+            <span>Sitio Público</span>
+            <Icon name="external" size={14} />
+          </a>
+          <div class="platform-theme-desktop">
+            <ThemeToggle />
+          </div>
         </nav>
       </div>
     </header>
 
-    <main class="platform-main">
+    <main id="main-content" tabindex="-1" class="platform-main arch-grid-surface">
       <div class="platform-container">
         <div class="page-head">
           <h1>{title}</h1>
@@ -61,158 +118,286 @@ const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.prop
       </div>
     </main>
 
+    <script is:inline>
+      (function () {
+        window.__ebmToast = function (message, variant) {
+          var region = document.getElementById('ebm-toast-region');
+          if (!region) return;
+          var el = document.createElement('div');
+          el.className = 'ebm-toast ebm-toast--' + (variant || 'info');
+          el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
+
+          var span = document.createElement('span');
+          span.textContent = message;
+
+          var close = document.createElement('button');
+          close.type = 'button';
+          close.className = 'ebm-toast__close';
+          close.setAttribute('aria-label', 'Cerrar notificación');
+          close.textContent = '×';
+          close.addEventListener('click', function () {
+            el.remove();
+          });
+
+          el.appendChild(span);
+          el.appendChild(close);
+          region.appendChild(el);
+          setTimeout(function () {
+            el.remove();
+          }, 5500);
+        };
+
+        function syncTheme() {
+          var current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+          document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+            btn.setAttribute('aria-pressed', current === 'light' ? 'true' : 'false');
+            var label = btn.querySelector('[data-theme-label]');
+            if (label) label.textContent = current === 'light' ? 'Caliza' : 'Nocturno';
+          });
+        }
+
+        function initPlatformChrome() {
+          syncTheme();
+          document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+            if (btn._ebmBound) return;
+            btn._ebmBound = true;
+            btn.addEventListener('click', function () {
+              var current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+              var next = current === 'light' ? 'dark' : 'light';
+              document.documentElement.setAttribute('data-theme', next);
+              try {
+                localStorage.setItem('ebm-theme', next);
+              } catch (e) {}
+              syncTheme();
+              window.dispatchEvent(new CustomEvent('ebm:themechange', { detail: { theme: next } }));
+            });
+          });
+
+          var toggle = document.getElementById('platform-nav-toggle');
+          var nav = document.getElementById('platform-nav');
+          if (toggle && nav && !toggle._ebmBound) {
+            toggle._ebmBound = true;
+            toggle.addEventListener('click', function () {
+              var open = nav.classList.toggle('is-open');
+              toggle.setAttribute('aria-expanded', String(open));
+            });
+            document.addEventListener('keydown', function (e) {
+              if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+                nav.classList.remove('is-open');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.focus();
+              }
+            });
+          }
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', initPlatformChrome);
+        } else {
+          initPlatformChrome();
+        }
+      })();
+    </script>
+
     <style is:global>
-      :root {
-        --bg-dark: #0b0d10;
-        --bg-card: #13171e;
-        --bg-card-elevated: #19202b;
-        --border: #243044;
-        --text-main: #f8fafc;
-        --text-muted: #94a3b8;
-        --primary: #f59e0b;
-        --primary-hover: #d97706;
-        --success: #10b981;
-        --info: #3b82f6;
-        --warning: #f59e0b;
-        --danger: #ef4444;
-        --purple: #8b5cf6;
-        --font-heading: 'Outfit', sans-serif;
-        --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-      }
-
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      body {
-        background-color: var(--bg-dark);
-        color: var(--text-main);
-        font-family: var(--font-body);
-        line-height: 1.5;
-        min-height: 100vh;
-      }
-
       .platform-container {
-        max-width: 1180px;
+        max-width: 1200px;
         margin: 0 auto;
         padding: 0 1.25rem;
+        width: 100%;
       }
 
       .platform-header {
-        background: rgba(19, 23, 30, 0.92);
-        backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--border);
+        background: var(--surface-header);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border-bottom: 1px solid var(--border-subtle);
         position: sticky;
         top: 0;
-        z-index: 50;
-        padding: 0.85rem 0;
+        z-index: 60;
+        padding: 0.75rem 0;
       }
 
       .header-row {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 0.85rem;
       }
 
       .brand-link {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 0.65rem;
+        gap: 0.7rem;
         text-decoration: none;
-        color: var(--text-main);
+        color: var(--text-primary);
+        flex-shrink: 0;
       }
 
-      .brand-icon {
-        font-size: 1.65rem;
+      .brand-crest {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--accent-gradient);
+        color: var(--accent-ink);
+        border: 1px solid var(--accent-border);
+        box-shadow: var(--shadow-button-primary);
       }
 
       .brand-name {
         font-family: var(--font-heading);
-        font-weight: 700;
-        font-size: 1.15rem;
+        font-weight: 800;
+        font-size: 1.08rem;
         display: block;
+        line-height: 1.15;
       }
 
       .brand-badge {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
         font-size: 0.72rem;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--primary);
+        letter-spacing: 0.05em;
+        color: var(--accent-text);
         font-weight: 700;
+      }
+
+      .platform-header-mobile {
+        display: none;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .platform-nav-toggle {
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-secondary-btn);
+        color: var(--text-primary);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-button-secondary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
       }
 
       .platform-nav {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.45rem;
         flex-wrap: wrap;
       }
 
       .nav-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 38px;
         text-decoration: none;
-        color: var(--text-muted);
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.45rem 0.85rem;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--bg-card);
-        transition: all 0.18s ease;
+        color: var(--text-secondary);
+        font-family: var(--font-heading);
+        font-size: 0.84rem;
+        font-weight: 700;
+        padding: 0.4rem 0.8rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-recessed);
+        box-shadow: var(--shadow-recessed);
+        transition: all 140ms ease;
+        white-space: nowrap;
       }
 
-      .nav-pill:hover,
+      .nav-pill:hover {
+        border-color: var(--accent);
+        color: var(--accent-text);
+      }
+
       .nav-pill.active {
-        color: #0b0d10;
-        background: var(--primary);
-        border-color: var(--primary);
+        color: var(--accent-ink);
+        background: var(--accent-gradient);
+        border-color: var(--accent-border);
+        box-shadow: var(--shadow-button-primary);
       }
 
       .nav-pill-ghost {
-        border-color: transparent;
-        background: transparent;
+        background: var(--surface-secondary-btn);
+        box-shadow: var(--shadow-button-secondary);
       }
 
-      .nav-pill-ghost:hover {
-        background: var(--bg-card-elevated);
-        color: var(--text-main);
-        border-color: var(--border);
+      @media (max-width: 1020px) {
+        .platform-header-mobile {
+          display: flex;
+        }
+
+        .platform-theme-desktop {
+          display: none;
+        }
+
+        .platform-nav {
+          display: none;
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          background: var(--surface-raised-solid);
+          border-bottom: 1px solid var(--border-strong);
+          box-shadow: var(--shadow-raised);
+          padding: 1rem 1.25rem 1.25rem;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0.45rem;
+          z-index: 90;
+        }
+
+        .platform-nav.is-open {
+          display: flex;
+        }
+
+        .nav-pill {
+          min-height: 44px;
+          justify-content: space-between;
+        }
       }
 
       .platform-main {
+        flex: 1;
         padding: 2rem 0 4rem;
       }
 
       .page-head {
-        margin-bottom: 1.75rem;
+        margin-bottom: 1.65rem;
       }
 
       .page-head h1 {
         font-family: var(--font-heading);
-        font-size: clamp(1.6rem, 3vw + 0.5rem, 2.25rem);
-        font-weight: 800;
-        color: var(--text-main);
+        font-size: clamp(1.55rem, 3vw + 0.5rem, 2.25rem);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+        line-height: 1.16;
       }
 
       .page-subtitle {
-        color: var(--text-muted);
-        font-size: 0.98rem;
-        margin-top: 0.35rem;
+        color: var(--text-secondary);
+        font-size: 0.96rem;
+        margin-top: 0.4rem;
+        max-width: 68ch;
       }
 
-      /* Shared Platform UI Components */
+      /* Shared Tactile Platform Surfaces & Controls */
       .p-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 1.35rem;
+        background: var(--surface-raised);
+        border: 1px solid var(--border-subtle);
+        box-shadow: var(--shadow-raised);
+        border-radius: var(--radius-md);
+        padding: 1.4rem;
         margin-bottom: 1.25rem;
+        color: var(--text-primary);
       }
 
       .p-card-header {
@@ -223,15 +408,16 @@ const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.prop
         flex-wrap: wrap;
         margin-bottom: 1rem;
         padding-bottom: 0.85rem;
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--border-subtle);
       }
 
       .p-badge {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        padding: 0.3rem 0.7rem;
-        border-radius: 999px;
+        padding: 0.3rem 0.75rem;
+        border-radius: var(--radius-pill);
+        font-family: var(--font-heading);
         font-size: 0.78rem;
         font-weight: 700;
         letter-spacing: 0.02em;
@@ -240,7 +426,7 @@ const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.prop
       .p-grid-2 {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 1.25rem;
+        gap: 1.2rem;
       }
 
       .p-grid-3 {
@@ -260,31 +446,35 @@ const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.prop
 
       .p-label {
         display: block;
+        font-family: var(--font-heading);
         font-size: 0.82rem;
-        font-weight: 600;
-        color: var(--text-muted);
-        margin-bottom: 0.35rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        margin-bottom: 0.38rem;
       }
 
       .p-input,
       .p-select,
       .p-textarea {
         width: 100%;
-        background: #0b0d10;
-        color: var(--text-main);
-        border: 1px solid var(--border);
-        border-radius: 9px;
+        min-height: 44px;
+        background: var(--surface-recessed);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        box-shadow: var(--shadow-recessed);
+        border-radius: var(--radius-sm);
         padding: 0.65rem 0.85rem;
-        font-family: inherit;
-        font-size: 0.95rem;
+        font-family: var(--font-body);
+        font-size: 0.96rem;
+        transition: border-color 150ms ease, box-shadow 150ms ease;
       }
 
       .p-input:focus,
       .p-select:focus,
       .p-textarea:focus {
         outline: none;
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+        border-color: var(--accent);
+        box-shadow: var(--shadow-recessed), var(--focus-ring-glow);
       }
 
       .p-btn {
@@ -292,61 +482,74 @@ const { title, subtitle, roleBadge = 'Control de Obra', activeNav } = Astro.prop
         align-items: center;
         justify-content: center;
         gap: 0.45rem;
-        padding: 0.7rem 1.2rem;
-        border-radius: 9px;
+        min-height: 44px;
+        padding: 0.68rem 1.2rem;
+        border-radius: var(--radius-sm);
+        font-family: var(--font-heading);
         font-weight: 700;
         font-size: 0.92rem;
-        border: none;
+        border: 1px solid transparent;
         cursor: pointer;
         text-decoration: none;
-        transition: all 0.18s ease;
-        font-family: inherit;
+        transition: transform 140ms var(--ease-press), filter 140ms ease, border-color 140ms ease;
+      }
+
+      .p-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        filter: brightness(1.04);
+      }
+
+      .p-btn:active:not(:disabled) {
+        transform: translateY(2px);
+        box-shadow: var(--shadow-recessed);
+      }
+
+      .p-btn:disabled {
+        opacity: 0.58;
+        cursor: not-allowed;
       }
 
       .p-btn-primary {
-        background: var(--primary);
-        color: #0b0d10;
-      }
-
-      .p-btn-primary:hover {
-        background: var(--primary-hover);
+        background: var(--accent-gradient);
+        color: var(--accent-ink);
+        border-color: var(--accent-border);
+        box-shadow: var(--shadow-button-primary);
       }
 
       .p-btn-whatsapp {
-        background: #25d366;
-        color: #052e16;
-      }
-
-      .p-btn-whatsapp:hover {
-        background: #1ea952;
+        background: var(--whatsapp-gradient);
+        color: var(--whatsapp-ink);
+        border-color: var(--whatsapp-border);
+        box-shadow: var(--shadow-button-whatsapp);
       }
 
       .p-btn-secondary {
-        background: var(--bg-card-elevated);
-        color: var(--text-main);
-        border: 1px solid var(--border);
+        background: var(--surface-secondary-btn);
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-button-secondary);
       }
 
-      .p-btn-secondary:hover {
-        border-color: var(--primary);
+      .p-btn-secondary:hover:not(:disabled) {
+        border-color: var(--accent);
       }
 
       .signature-pad-wrapper {
         background: #ffffff;
-        border-radius: 10px;
-        border: 2px dashed #94a3b8;
-        padding: 0.4rem;
-        text-align: center;
+        border-radius: 12px;
+        border: 2px dashed #64748b;
+        padding: 0.5rem;
+        box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.12);
       }
 
       .signature-canvas {
         width: 100%;
-        height: 150px;
+        height: 160px;
         touch-action: none;
         cursor: crosshair;
         display: block;
         background: #ffffff;
-        border-radius: 6px;
+        border-radius: 8px;
       }
     </style>
   </body>
