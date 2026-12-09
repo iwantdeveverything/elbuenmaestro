@@ -17,9 +17,9 @@ Branch: feat/modern-iam-and-work-tracking | Delivery strategy: pending (work-uni
 
 ## Tasks
 
-- [ ] **T1** (S1, S2) | route: inline (WhatsApp Cloud API client, MX `+52`/`521` normalizer, Standard Webhooks + `X-Hub-Signature-256` verifiers, advanced webhook router, unit tests) | status: in_progress
-- [ ] **T2** (S1, S2, S3) | route: inline (Postgres migration `20261209000000_modern_iam_and_tracking.sql` + `schema.sql` + strict RLS policies) | status: pending
-- [ ] **T3** (S3) | route: inline (Domain types, weighted hitos + change orders + hash-chained `ticket_events` state machine, Supabase & LocalFallback repositories, tests) | status: pending
+- [x] **T1** (S1, S2) | route: inline (WhatsApp Cloud API client, MX `+52`/`521` normalizer, Standard Webhooks + `X-Hub-Signature-256` verifiers, advanced webhook router, unit tests) | status: done | commit: `0588f26` | evidence: `pnpm test` (42/42 GREEN), `pnpm run typecheck` (0 errors)
+- [x] **T2** (S1, S2, S3) | route: inline (Postgres migration `20261209030838_modern_iam_and_tracking.sql` + `schema.sql` + `.env.example` + strict RLS policies) | status: done
+- [ ] **T3** (S3) | route: inline (Domain types, weighted hitos + change orders + hash-chained `ticket_events` state machine, Supabase & LocalFallback repositories, tests) | status: in_progress
 - [ ] **T4** (S1, S2) | route: inline (Unified IAM session resolution, `/api/auth/whatsapp/*`, `/api/auth/hooks/send-sms`, `/api/webhooks/whatsapp`, `/api/tickets/action` RBAC upgrade & tests) | status: pending
 - [ ] **T5** (S1, S2, S3) | route: inline (Upgrade `/maestro`, `/ticket/[codigo]`, `/admin`, `/login`, `/mi-cuenta` UIs + neutral Spanish copy) | status: pending
 - [ ] **T6** (S1, S2, S3) | route: inline + `odd-independent-verifier` (`Risk: item 1, item 2, item 4`) | status: pending

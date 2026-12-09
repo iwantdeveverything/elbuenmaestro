@@ -4,13 +4,15 @@
 create extension if not exists "pgcrypto";
 
 -- 1. Maestros Albaniles (Builders / Contractors)
--- Note: `pin` stores ONLY salted scrypt KDF hashes (`scrypt$131072$8$1$<salt>$<hash>`), never plaintext PINs.
+-- Note: `pin` is deprecated and nullable; primary authentication uses WhatsApp OTP via `phone_e164` and `user_id`.
 create table if not exists public.maestros (
   id uuid primary key default gen_random_uuid(),
   nombre text not null,
   telefono text not null,
+  phone_e164 text unique,
+  user_id uuid references auth.users(id) on delete set null,
   especialidad text not null default 'Albañilería General',
-  pin text not null check (pin like 'scrypt$%' and char_length(pin) >= 80),
+  pin text check (pin is null or (pin like 'scrypt$%' and char_length(pin) >= 80)),
   activo boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -100,3 +102,6 @@ alter table public.ticket_materiales enable row level security;
 insert into storage.buckets (id, name, public)
 values ('obras-evidencias', 'obras-evidencias', true)
 on conflict (id) do nothing;
+
+-- 7. Unified Profiles, Weighted Milestones (Hitos), Change Orders, Hash-Chained Audit Log & WhatsApp Telemetry
+-- See migrations `20261208000000_auth_profiles.sql` and `20261209030838_modern_iam_and_tracking.sql` for full DDL & RLS.
