@@ -26,7 +26,7 @@ Load this skill whenever designing, configuring, or debugging a direct Meta What
 | Local dev without Meta account | `@whatsapp-cloudapi/cli` (`wa-emulator`) | Emulates Cloud API + webhooks locally |
 | Server-to-server HTTP client | Native `fetch` or `whatsapp-api-js` | Zero-bloat Graph API `v27.0` POST calls |
 | Full typed SDK + webhook adapters | `meta-cloud-api` | Maintained TypeScript OpenAPI alternative |
-| AI agent WABA & template ops | `@codespar/mcp-whatsapp-cloud` | 22 MCP tools over direct Meta Cloud API |
+| AI agent WABA & template ops | Meta WhatsApp Business Tools (Official MCP) or `@codespar/mcp-whatsapp-cloud` | Official OAuth onboarding/templates/webhooks (`https://mcp.facebook.com/whatsapp_business_tools`) or 22 stdio Cloud API tools |
 | Terminal CLI & keyring tokens | `hectorvent/paloma` or `htlin222/wacli` | Scriptable template/message testing |
 | Interactive field/client replies | `button_reply` / `list_reply` / `nfm_reply` | 1-tap approvals & WhatsApp Flows |
 
