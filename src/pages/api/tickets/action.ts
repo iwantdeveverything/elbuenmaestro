@@ -32,10 +32,7 @@ import {
   hasClientTicketAccess,
   resolveUnifiedActor,
 } from '../../../modules/auth/supabaseAuth.ts';
-import {
-  getWhatsAppCloudConfig,
-  sendWhatsAppInteractiveButtons,
-} from '../../../modules/whatsapp/cloudClient.ts';
+import { notifyTicketEventViaWhatsApp } from '../../../modules/whatsapp/ticketNotifier.ts';
 
 export const prerender = false;
 
@@ -247,6 +244,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           citaFecha: String(body.citaFecha || ''),
           citaNotas: body.citaNotas ? String(body.citaNotas) : undefined,
         });
+        await notifyTicketEventViaWhatsApp(repo, { kind: 'cita_assigned', ticket });
         return jsonResponse({ ok: true, ticket: sanitizeTicketForRole(ticket, 'admin') });
       }
 
@@ -295,6 +293,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           firmaMaestroData: validatedSig,
           firmaMaestroNombre: effectiveMaestroNombre || 'Maestro Albañil',
         });
+        await notifyTicketEventViaWhatsApp(repo, { kind: 'presupuesto_submitted', ticket });
         return jsonResponse({
           ok: true,
           ticket: sanitizeTicketForRole(ticket, actor.isAdmin ? 'admin' : 'maestro'),
@@ -583,32 +582,18 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           observaciones: body.observaciones ? String(body.observaciones) : null,
         });
 
-        // When maestro submits a milestone for client review, optionally ping client via WhatsApp interactive buttons
         if (nextEstado === 'enviado_revision') {
-          const waConfig = getWhatsAppCloudConfig();
           const targetHito = (ticket.hitos ?? []).find((h) => h.id === hitoId);
-          if (waConfig && targetHito && ticket.clienteTelefono) {
-            try {
-              const sent = await sendWhatsAppInteractiveButtons(waConfig, {
-                toPhone: ticket.clienteTelefono,
-                headerText: `Folio ${ticket.codigo}`,
-                bodyText: `El maestro finalizó el hito "${targetHito.titulo}" (${targetHito.pesoPorcentaje}%). ¿Apruebas este avance?`,
-                buttons: [
-                  { id: `HITO_APPROVE:${ticket.id}:${targetHito.id}`, title: 'Aprobar Hito' },
-                  { id: `HITO_OBSERVE:${ticket.id}:${targetHito.id}`, title: 'Reportar Detalle' },
-                ],
-              });
-              await repo.upsertWhatsAppMessage({
-                wamid: sent.messageId,
-                ticketId: ticket.id,
-                recipientDigits: sent.toDigits,
-                direction: 'outbound',
-                category: 'utility',
-                status: 'sent',
-              });
-            } catch {
-              // Non-blocking: 24h window closed or sandbox limit is handled via webhook telemetry
-            }
+          if (targetHito) {
+            await notifyTicketEventViaWhatsApp(repo, {
+              kind: 'hito_review',
+              ticket,
+              hito: {
+                id: targetHito.id,
+                titulo: targetHito.titulo,
+                pesoPorcentaje: targetHito.pesoPorcentaje,
+              },
+            });
           }
         }
 
@@ -651,6 +636,19 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
           solicitadoPorNombre,
           firmaMaestroData,
         });
+
+        const latestCambio = ticket.cambios?.[0];
+        if (latestCambio) {
+          await notifyTicketEventViaWhatsApp(repo, {
+            kind: 'cambio_proposed',
+            ticket,
+            cambio: {
+              folioCambio: latestCambio.folioCambio,
+              titulo: latestCambio.titulo,
+              montoTotal: latestCambio.montoManoObra + latestCambio.montoMateriales,
+            },
+          });
+        }
 
         return jsonResponse({
           ok: true,

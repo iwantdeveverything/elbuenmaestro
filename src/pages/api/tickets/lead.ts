@@ -10,6 +10,7 @@ import {
 } from '../../../modules/security/session.ts';
 import { verifyTurnstileToken } from '../../../modules/security/turnstile.ts';
 import { getTicketRepository } from '../../../modules/tickets/infrastructure/repositoryFactory.ts';
+import { notifyTicketEventViaWhatsApp } from '../../../modules/whatsapp/ticketNotifier.ts';
 
 export const prerender = false;
 
@@ -91,6 +92,8 @@ export const POST: APIRoute = async ({ request, url, cookies, clientAddress }) =
     servicioSolicitado: service,
     requerimientosCliente: description,
   });
+
+  await notifyTicketEventViaWhatsApp(repo, { kind: 'ticket_created', ticket });
 
   const ticketToken = createClienteTicketSessionToken(ticket.codigo, CLIENTE_TICKET_TTL_SECONDS);
   cookies.set(
