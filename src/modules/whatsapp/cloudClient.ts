@@ -19,6 +19,14 @@ function readEnv(key: string): string {
   return (metaVal || process.env[key] || '').trim();
 }
 
+export function getWhatsAppWebhookVerifyToken(): string {
+  return readEnv('WHATSAPP_WEBHOOK_VERIFY_TOKEN');
+}
+
+export function getMetaAppSecret(): string {
+  return readEnv('META_APP_SECRET');
+}
+
 export function getWhatsAppCloudConfig(): WhatsAppCloudConfig | null {
   const accessToken = readEnv('WHATSAPP_ACCESS_TOKEN');
   const phoneNumberId = readEnv('WHATSAPP_PHONE_NUMBER_ID');

@@ -1,5 +1,6 @@
 import {
   downloadAndVerifyWhatsAppMedia,
+  getMetaAppSecret,
   getWhatsAppCloudConfig,
   markAsReadWithTyping,
   sendWhatsAppTextMessage,
@@ -49,16 +50,18 @@ export async function processMetaWebhookPost(params: {
   repo: TicketRepository;
   localsWaitUntil?: (promise: Promise<unknown>) => void;
 }): Promise<Response> {
-  const waConfig = getWhatsAppCloudConfig();
-  if (!waConfig?.appSecret) {
+  const appSecret = getMetaAppSecret();
+  if (!appSecret) {
     return new Response('Webhook secret not configured', { status: 503 });
   }
 
   const rawBody = await params.request.text();
   const signature = params.request.headers.get('x-hub-signature-256');
-  if (!verifyMetaWebhookSignature(waConfig.appSecret, rawBody, signature)) {
+  if (!verifyMetaWebhookSignature(appSecret, rawBody, signature)) {
     return new Response('Invalid signature', { status: 403 });
   }
+
+  const waConfig = getWhatsAppCloudConfig();
 
   let jsonPayload: Record<string, any>;
   try {
@@ -87,7 +90,7 @@ export async function processMetaWebhookPost(params: {
       });
 
       // Automatic `131047` (24h service window closed) fallback to approved utility template
-      if (st.status === 'failed' && st.errorCode === 131047) {
+      if (st.status === 'failed' && st.errorCode === 131047 && waConfig) {
         const utilityTemplate = readUtilityFallbackTemplate();
         if (utilityTemplate) {
           try {
@@ -124,7 +127,9 @@ export async function processMetaWebhookPost(params: {
         status: 'received',
       });
 
-      await markAsReadWithTyping(waConfig, msg.wamid).catch(() => {});
+      if (waConfig) {
+        await markAsReadWithTyping(waConfig, msg.wamid).catch(() => {});
+      }
 
       // 2a. Interactive 1-tap approvals & WhatsApp Flows (`nfm_reply`)
       if (msg.buttonReplyId || msg.listReplyId || msg.flowResponse) {
@@ -148,11 +153,13 @@ export async function processMetaWebhookPost(params: {
                     : 'Observación reportada vía WhatsApp.',
               })
               .catch(() => {});
-            await sendWhatsAppTextMessage(
-              waConfig,
-              msg.fromDigits,
-              `Recibido (${ticket.codigo}): hito actualizado a ${nextEstado}.`
-            ).catch(() => {});
+            if (waConfig) {
+              await sendWhatsAppTextMessage(
+                waConfig,
+                msg.fromDigits,
+                `Recibido (${ticket.codigo}): hito actualizado a ${nextEstado}.`
+              ).catch(() => {});
+            }
           }
         } else if (msg.flowResponse) {
           const folio = String(msg.flowResponse.ticket || msg.flowResponse.codigo || '').trim();
@@ -176,7 +183,7 @@ export async function processMetaWebhookPost(params: {
       }
 
       // 2b. Inbound image evidence from an active Maestro -> verified SHA-256 -> Storage
-      if (msg.type === 'image' && msg.mediaId) {
+      if (msg.type === 'image' && msg.mediaId && waConfig) {
         const maestro = await repo.getMaestroByPhone(msg.fromDigits);
         if (!maestro) continue;
 

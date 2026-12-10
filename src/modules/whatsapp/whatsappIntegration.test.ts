@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { LocalFallbackTicketRepository } from '../tickets/infrastructure/localFallbackRepository.ts';
+import { getWhatsAppWebhookVerifyToken } from './cloudClient.ts';
 import { notifyTicketEventViaWhatsApp } from './ticketNotifier.ts';
 import { processMetaWebhookPost } from './webhookProcessor.ts';
+import { handleWebhookChallenge } from './webhookSecurity.ts';
 
 const VALID_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -286,5 +288,57 @@ describe('whatsapp/end-to-end integration (notifier + webhook processor)', () =>
     assert.equal(replayRes.status, 200);
     const afterReplay = await repo.getTicketById(ticket.id);
     assert.equal(afterReplay?.evidencias.length, 2);
+  });
+
+  it('supports webhook challenge and signed POST ingestion during partial onboarding before access token is provisioned', async () => {
+    snapshotEnv();
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = 'verify_only_token_123';
+    process.env.META_APP_SECRET = 'meta_secret_only_123';
+
+    const verifyToken = getWhatsAppWebhookVerifyToken();
+    assert.equal(verifyToken, 'verify_only_token_123');
+    const challengeRes = handleWebhookChallenge(
+      new URL(
+        'https://www.elbuenmaestrocancun.com/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify_only_token_123&hub.challenge=987654'
+      ),
+      verifyToken
+    );
+    assert.equal(challengeRes.status, 200);
+    assert.equal(await challengeRes.text(), '987654');
+
+    const repo = new LocalFallbackTicketRepository();
+    const rawBody = JSON.stringify({
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          id: 'waba_partial',
+          changes: [
+            {
+              field: 'message_template_status_update',
+              value: {
+                event: 'APPROVED',
+                message_template_id: 'tpl_partial_1',
+                message_template_name: 'ebm_login_otp_es',
+                message_template_language: 'es_MX',
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    const req = new Request('https://www.elbuenmaestrocancun.com/api/webhooks/whatsapp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-hub-signature-256': signMetaPayload('meta_secret_only_123', rawBody),
+      },
+      body: rawBody,
+    });
+    const res = await processMetaWebhookPost({ request: req, repo });
+    assert.equal(res.status, 200);
+    assert.equal(await repo.tryClaimWebhookEvent('tpl:tpl_partial_1:APPROVED', 'check'), false);
   });
 });

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getWhatsAppCloudConfig } from '../../../modules/whatsapp/cloudClient.ts';
+import { getWhatsAppWebhookVerifyToken } from '../../../modules/whatsapp/cloudClient.ts';
 import { handleWebhookChallenge } from '../../../modules/whatsapp/webhookSecurity.ts';
 import { processMetaWebhookPost } from '../../../modules/whatsapp/webhookProcessor.ts';
 import { getTicketRepository } from '../../../modules/tickets/infrastructure/repositoryFactory.ts';
@@ -7,11 +7,11 @@ import { getTicketRepository } from '../../../modules/tickets/infrastructure/rep
 export const prerender = false;
 
 export const GET: APIRoute = async ({ url }) => {
-  const waConfig = getWhatsAppCloudConfig();
-  if (!waConfig?.verifyToken) {
+  const verifyToken = getWhatsAppWebhookVerifyToken();
+  if (!verifyToken) {
     return new Response('Webhook not configured', { status: 503 });
   }
-  return handleWebhookChallenge(url, waConfig.verifyToken);
+  return handleWebhookChallenge(url, verifyToken);
 };
 
 export const POST: APIRoute = async ({ request, locals }) => {
