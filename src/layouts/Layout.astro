@@ -7,6 +7,7 @@ import WhatsAppFloating from '../components/WhatsAppFloating.astro';
 import Icon from '../components/ui/Icon.astro';
 import { HUBS, PHONE_DISPLAY, PHONE_SCHEMA, SAME_AS_URLS, SITE_URL, getWhatsAppUrl } from '../config/site';
 import googleReviewsData from '../data/googleReviews.json';
+import { buildCanonicalUrl, normalizeCanonicalPath } from '../utils/seo.ts';
 import '../styles/tokens.css';
 import '../styles/global.css';
 
@@ -24,6 +25,7 @@ interface Props {
   ogImage?: string;
   hideSidebar?: boolean;
   hideReviewsBadge?: boolean;
+  noindex?: boolean;
 }
 
 const {
@@ -40,24 +42,26 @@ const {
   ogImage,
   hideSidebar = false,
   hideReviewsBadge = false,
+  noindex = false,
 } = Astro.props;
 
 const SITE = SITE_URL.replace(/\/+$/, '');
 const OG_IMAGE = ogImage || `${SITE}/og-image.png`;
 
-const canonicalURL = new URL(canonicalPath || Astro.url.pathname, Astro.site || SITE);
+const normalizedPath = normalizeCanonicalPath(canonicalPath || Astro.url.pathname);
+const canonicalURL = buildCanonicalUrl(normalizedPath, Astro.site || SITE);
 
 // Breadcrumb trail
-const isHome = type === 'hub' && !parentHub && !locationName && Astro.url.pathname === '/';
+const isHome = type === 'hub' && !parentHub && !locationName && normalizedPath === '/';
 const breadcrumbs = (() => {
   const crumbs: { name: string; url: string }[] = [{ name: 'Inicio', url: '/' }];
   if (isHome) return crumbs;
   if (parentHub) {
     const hub = HUBS.find((h) => h.slug === parentHub);
     if (hub) crumbs.push({ name: hub.label, url: `/${hub.slug}` });
-    crumbs.push({ name: locationName || h1, url: Astro.url.pathname });
+    crumbs.push({ name: locationName || h1, url: normalizedPath });
   } else if (type === 'hub') {
-    crumbs.push({ name: h1, url: Astro.url.pathname });
+    crumbs.push({ name: h1, url: normalizedPath });
   }
   return crumbs;
 })();
@@ -124,11 +128,6 @@ const schemaGraph: object[] = [
     description:
       'Albañiles en Cancún — construcción de bardas, pisos, remodelaciones y reparaciones estructurales.',
     publisher: { '@id': `${SITE}/#business` },
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: { '@type': 'EntryPoint', urlTemplate: `${SITE}/?s={search_term_string}` },
-      'query-input': 'required name=search_term_string',
-    },
   },
   ...(!isHome && breadcrumbs.length > 1
     ? [
@@ -138,7 +137,7 @@ const schemaGraph: object[] = [
             '@type': 'ListItem',
             position: i + 1,
             name: crumb.name,
-            item: new URL(crumb.url, canonicalURL).toString(),
+            item: buildCanonicalUrl(crumb.url, Astro.site || SITE),
           })),
         },
       ]
@@ -194,7 +193,7 @@ const showSidebar = type !== 'legal' && !hideSidebar;
     <title>{title}</title>
     <meta name="title" content={title} />
     <meta name="description" content={description} />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
     <link rel="canonical" href={canonicalURL} />
 
     <!-- Open Graph / Facebook -->
@@ -288,13 +287,13 @@ const showSidebar = type !== 'legal' && !hideSidebar;
                 {hub.shortLabel}
               </a>
             ))}
-            <a href="/ticket" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/ticket') }]}>
+            <a href="/ticket" rel="nofollow" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/ticket') }]}>
               Seguir Folio
             </a>
             <a href="/obra" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/obra') }]}>
               Maestros
             </a>
-            <a href="/login" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/login') }]}>
+            <a href="/login" rel="nofollow" class:list={['nav-link', { active: Astro.url.pathname.startsWith('/login') }]}>
               Mi Cuenta
             </a>
           </div>
@@ -397,7 +396,7 @@ const showSidebar = type !== 'legal' && !hideSidebar;
                   <Icon name="whatsapp" size={18} />
                   <span>WhatsApp · {PHONE_DISPLAY}</span>
                 </a>
-                <a href="/ticket" class="tactile-btn tactile-btn-secondary">
+                <a href="/ticket" rel="nofollow" class="tactile-btn tactile-btn-secondary">
                   <Icon name="search" size={17} />
                   <span>Consultar Folio</span>
                 </a>
@@ -593,11 +592,11 @@ const showSidebar = type !== 'legal' && !hideSidebar;
         <div class="footer-links">
           <h5>Plataforma de Obra</h5>
           <ul>
-            <li><a href="/ticket">Seguir mi Folio (Clientes)</a></li>
+            <li><a href="/ticket" rel="nofollow">Seguir mi Folio (Clientes)</a></li>
             <li><a href="/obra">Bolsa de Obras (Maestros)</a></li>
-            <li><a href="/maestro">Portal Maestro (PIN)</a></li>
-            <li><a href="/login">Acceso Mi Cuenta</a></li>
-            <li><a href="/admin">Panel de Control</a></li>
+            <li><a href="/maestro" rel="nofollow">Portal Maestro (PIN)</a></li>
+            <li><a href="/login" rel="nofollow">Acceso Mi Cuenta</a></li>
+            <li><a href="/admin" rel="nofollow">Panel de Control</a></li>
           </ul>
         </div>
 

@@ -1,37 +1,13 @@
+# All crawlers (search engines and AI crawlers) share this policy so public
+# service pages remain discoverable while private portals and APIs stay blocked.
 User-agent: *
 Allow: /
-
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-
-User-agent: Bytespider
-Allow: /
-
-User-agent: CCBot
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: FacebookBot
-Allow: /
-
-User-agent: Amazonbot
-Allow: /
+Disallow: /admin
+Disallow: /maestro
+Disallow: /mi-cuenta
+Disallow: /login
+Disallow: /ticket
+Disallow: /api/
+Allow: /api/og/
 
 Sitemap: https://www.elbuenmaestrocancun.com/sitemap.xml

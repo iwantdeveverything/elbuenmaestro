@@ -10,6 +10,10 @@ const { codigo = '' } = Astro.params;
 const repo = getTicketRepository();
 const ticket = await repo.getTicketByCodigo(codigo);
 
+if (!ticket) {
+  Astro.response.status = 404;
+}
+
 const siteUrl = Astro.url.origin;
 const ogImageUrl = `${siteUrl}/api/og/obra/${codigo}.png`;
 
@@ -39,6 +43,7 @@ const whatsappUrl = getWhatsAppUrl(whatsappMsg);
   ogImage={ogImageUrl}
   hideSidebar={true}
   hideReviewsBadge={true}
+  noindex={!ticket}
 >
   <div class="obra-detail-flow">
     {ticket ? (

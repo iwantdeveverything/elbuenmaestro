@@ -46,6 +46,7 @@ const {
   parentHub={parentHub}
   landmarks={landmarks}
   neighborhoodContext={neighborhoodContext}
+  canonicalPath={getPageUrl(page)}
 >
   <Content />
   {type !== 'legal' && <LeadForm slot="lead-form" locationName={locationName} service={service} />}

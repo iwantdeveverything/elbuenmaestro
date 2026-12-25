@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { CSP_HEADER } from './modules/security/csp.ts';
+import { isNonCanonicalVercelHost } from './utils/seo.ts';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
@@ -23,6 +24,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
       path.startsWith('/mi-cuenta'))
   ) {
     response.headers.set('Cache-Control', 'no-store, max-age=0');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
+
+  if (isNonCanonicalVercelHost(context.url.hostname)) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 
   return response;
